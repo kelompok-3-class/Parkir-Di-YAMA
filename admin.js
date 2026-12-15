@@ -1,55 +1,144 @@
-// ===== Halaman admin (admin.html): login, dashboard, kelola parkiran dan laporan =====
-const ADMIN = { user: 'admin', pass: 'admin123' }; // hanya untuk prototipe, bukan keamanan sungguhan
+// ===== Halaman admin: Supabase Auth, laporan, dan kapasitas parkir =====
 const STATUS = ['Menunggu', 'Diproses', 'Ditemukan'];
+const supabaseClient = window.supabaseClient;
+let sessionAdmin = null;
+let laporanAdmin = [];
 
-const sesi = () => { try { return JSON.parse(sessionStorage.getItem('sp_sesi_a')); } catch { return null; } };
-const boleh = (id) => id === 'loginAdmin' || !!sesi();
+const boleh = (id) => id === 'loginAdmin' || Boolean(sessionAdmin);
+
+function setDashboardFeedback(message, jenis = 'gagal') {
+  const feedback = $('#dashboardFeedback');
+  feedback.textContent = message;
+  feedback.className = `admin-feedback ${jenis}`;
+  feedback.hidden = !message;
+}
+function setFeedbackAdmin(message, jenis = 'gagal') {
+  const activeScreen = document.querySelector('.layar:not([hidden])')?.id;
+  const feedback = activeScreen === 'panelAdmin' ? $('#adminFeedback') : $('#dashboardFeedback');
+  feedback.textContent = message;
+  feedback.className = `admin-feedback ${jenis}`;
+  feedback.hidden = !message;
+}
 
 function tampil(id, arah = 'maju') {
   if (!boleh(id)) { id = 'loginAdmin'; arah = 'tanpa'; }
-  document.querySelectorAll('.layar').forEach((s) => { s.hidden = s.id !== id; s.classList.remove('maju', 'mundur'); });
+  document.querySelectorAll('.layar').forEach((screen) => {
+    screen.hidden = screen.id !== id;
+    screen.classList.remove('maju', 'mundur');
+  });
   if (arah !== 'tanpa') $('#' + id).classList.add(arah);
-  sessionStorage.setItem('sp_layar_a', id);
-  $('#btnHeader').hidden = !sesi();
+  $('#btnHeader').hidden = !sessionAdmin;
   if (id === 'dashAdmin') gambarDash();
   if (id === 'panelAdmin') {
     $('#adminFeedback').hidden = true;
     $('#adminFeedback').textContent = '';
-    gambarAdmin();
+    gambarParkirAdmin();
+    $('#adminLaporan').innerHTML = '<p>Memuat laporan...</p>';
+    void muatLaporanAdmin();
   }
   scrollTo(0, 0);
 }
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-ke]');
-  if (b) tampil(b.dataset.ke, b.hasAttribute('data-balik') ? 'mundur' : 'maju');
-});
-function keluar() { sessionStorage.removeItem('sp_sesi_a'); tampil('loginAdmin', 'mundur'); }
-$('#btnHeader').addEventListener('click', keluar);
-$('#btnKeluar').addEventListener('click', keluar);
 
-$('#formLogin').addEventListener('submit', (e) => {
-  e.preventDefault();
-  if ($('#user').value === ADMIN.user && $('#pass').value === ADMIN.pass) {
-    $('#galatLogin').textContent = ''; $('#formLogin').reset();
-    sessionStorage.setItem('sp_sesi_a', JSON.stringify({ id: 'admin' }));
-    tampil('dashAdmin');
-  } else $('#galatLogin').textContent = 'Username atau password salah. Periksa lagi lalu coba masuk.';
+document.addEventListener('click', (e) => {
+  const button = e.target.closest('[data-ke]');
+  if (button) tampil(button.dataset.ke, button.hasAttribute('data-balik') ? 'mundur' : 'maju');
 });
+
+$('#btnHeader').addEventListener('click', () => { void keluar(); });
+$('#btnKeluar').addEventListener('click', () => { void keluar(); });
+
+$('#formLogin').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  $('#galatLogin').textContent = '';
+  if (!supabaseClient) {
+    $('#galatLogin').textContent = 'Supabase belum dikonfigurasi. Lengkapi URL dan anon key di supabase.js.';
+    return;
+  }
+  try {
+    const { data, error } = await supabaseClient.auth.signInWithPassword({
+      email: $('#email').value.trim(),
+      password: $('#pass').value,
+    });
+    if (error || !data.session) {
+      $('#galatLogin').textContent = 'Email atau password salah.';
+      return;
+    }
+    sessionAdmin = data.session;
+    $('#formLogin').reset();
+    const laporanDimuat = await muatLaporanAdmin();
+    tampil('dashAdmin');
+    if (!laporanDimuat) setDashboardFeedback('Daftar laporan gagal dimuat. Periksa koneksi lalu coba lagi.');
+  } catch (error) {
+    console.error('Login admin Supabase gagal.', error);
+    $('#galatLogin').textContent = 'Email atau password salah.';
+  }
+});
+
+async function keluar() {
+  if (!supabaseClient) {
+    sessionAdmin = null;
+    tampil('loginAdmin', 'mundur');
+    return;
+  }
+  try {
+    const { error } = await supabaseClient.auth.signOut();
+    if (error) throw error;
+    sessionAdmin = null;
+    tampil('loginAdmin', 'mundur');
+  } catch (error) {
+    console.error('Logout admin Supabase gagal.', error);
+    setFeedbackAdmin('Logout gagal. Silakan coba lagi.');
+  }
+}
+
+if (supabaseClient) {
+  supabaseClient.auth.onAuthStateChange((_event, session) => {
+    sessionAdmin = session;
+    if (!session) tampil('loginAdmin', 'tanpa');
+  });
+}
+
+async function pulihkanSesi() {
+  if (!supabaseClient) {
+    tampil('loginAdmin', 'tanpa');
+    $('#galatLogin').textContent = 'Supabase belum dikonfigurasi. Lengkapi URL dan anon key di supabase.js.';
+    return;
+  }
+  try {
+    const { data, error } = await supabaseClient.auth.getSession();
+    if (error) throw error;
+    sessionAdmin = data.session;
+    if (!sessionAdmin) {
+      tampil('loginAdmin', 'tanpa');
+      return;
+    }
+    const laporanDimuat = await muatLaporanAdmin();
+    tampil('dashAdmin', 'tanpa');
+    if (!laporanDimuat) setDashboardFeedback('Daftar laporan gagal dimuat. Periksa koneksi lalu coba lagi.');
+  } catch (error) {
+    console.error('Gagal memeriksa sesi admin Supabase.', error);
+    sessionAdmin = null;
+    tampil('loginAdmin', 'tanpa');
+    $('#galatLogin').textContent = 'Sesi tidak dapat diperiksa. Periksa koneksi lalu coba masuk kembali.';
+  }
+}
 
 function gambarDash() {
-  const jumlah = Object.fromEntries(STATUS.map((status) => [status, laporan.filter((l) => statusLaporan(l) === status).length]));
-  const tidakValid = laporan.filter((l) => !statusLaporan(l)).length;
-  $('#dashboardFeedback').hidden = !tidakValid;
-  $('#dashboardFeedback').textContent = tidakValid
-    ? `${tidakValid} laporan memiliki status yang perlu diperiksa di halaman Kelola Data.` : '';
+  const jumlah = Object.fromEntries(STATUS.map((status) => [
+    status, laporanAdmin.filter((laporan) => statusLaporan(laporan) === status).length,
+  ]));
+  const statusTakDikenal = laporanAdmin.filter((laporan) => !statusLaporan(laporan)).length;
+  setDashboardFeedback(statusTakDikenal
+    ? `${statusTakDikenal} laporan memiliki status yang perlu diperiksa di halaman Kelola Data.` : '', 'gagal');
   $('#ringkas').innerHTML = STATUS
     .map((status, i) => `<div class="tile naik" style="--i:${i}"><b data-t="${jumlah[status]}">0</b><span>${status}</span></div>`).join('');
   const penuh = parkiran.filter((p) => p.isi >= p.kap).length;
   $('#infoParkir').innerHTML = `<span>Parkiran penuh</span><span><b data-t="${penuh}">0</b> dari ${parkiran.length}</span>`;
   animasiAngka($('#dashAdmin'));
 }
-function statusLaporan(l) {
-  return STATUS.includes(l.status) ? l.status : null;
+
+function statusLaporan(laporan) {
+  return STATUS.includes(laporan.status) ? laporan.status : null;
 }
 function formatTanggal(value) {
   const date = value ? new Date(value) : null;
@@ -58,35 +147,37 @@ function formatTanggal(value) {
   const jam = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
   return `${tanggal}, ${jam}`;
 }
-function setFeedbackAdmin(message, jenis) {
-  const feedback = $('#adminFeedback');
-  feedback.textContent = message;
-  feedback.className = `admin-feedback ${jenis}`;
-  feedback.hidden = false;
+function gambarParkirAdmin() {
+  $('#adminParkir').innerHTML = parkiran.map((p, i) => `<label>${esc(p.kode)} ${esc(p.nama)} (kapasitas ${p.kap})
+    <input type="number" min="0" max="${p.kap}" value="${p.isi}" data-parkir="${i}"></label>`).join('');
 }
 function gambarAdmin() {
-  $('#adminParkir').innerHTML = parkiran.map((p, i) => `<label>${p.kode} ${p.nama} (kapasitas ${p.kap})
-    <input type="number" min="0" max="${p.kap}" value="${p.isi}" data-parkir="${i}"></label>`).join('');
-  if (!laporan.length) { $('#adminLaporan').innerHTML = '<p>Belum ada laporan masuk.</p>'; return; }
-  $('#adminLaporan').innerHTML = [...laporan].reverse().map((l, i) => {
-    const id = String(l.kode || l.id || '');
-    const status = statusLaporan(l);
+  if (!laporanAdmin.length) {
+    $('#adminLaporan').innerHTML = '<p>Belum ada laporan masuk.</p>';
+    return;
+  }
+  $('#adminLaporan').innerHTML = laporanAdmin.map((laporan, i) => {
+    const id = String(laporan.id);
+    const status = statusLaporan(laporan);
     return `<article class="item admin-report" data-report-id="${esc(id)}" style="--i:${Math.min(i, 8)}">
-      <h4>${esc(l.kode || 'Laporan kehilangan')}</h4>
+      <h4>${esc(laporan.jenis_barang || 'Barang tidak disebutkan')}</h4>
       <dl class="admin-report-details">
-        <div><dt>Nama pelapor</dt><dd>${esc(l.pelapor || '-')}</dd></div>
-        <div><dt>Jenis barang</dt><dd>${esc(l.barang || '-')}</dd></div>
-        <div><dt>Lokasi</dt><dd>${esc(l.lokasi || '-')}</dd></div>
-        <div><dt>Tanggal dibuat</dt><dd>${formatTanggal(l.tanggalDibuat || l.waktu)}</dd></div>
-        <div><dt>NIM</dt><dd>${esc(l.nim || '-')}</dd></div>
-        <div><dt>Nomor WhatsApp</dt><dd>${esc(l.wa || '-')}</dd></div>
-        <div><dt>Deskripsi/ciri-ciri</dt><dd>${esc(l.ciri || '-')}</dd></div>
+        <div><dt>ID laporan</dt><dd>${esc(id)}</dd></div>
+        <div><dt>Token</dt><dd>${esc(laporan.token || '-')}</dd></div>
+        <div><dt>Nama pelapor</dt><dd>${esc(laporan.nama_pelapor || '-')}</dd></div>
+        <div><dt>Jenis barang</dt><dd>${esc(laporan.jenis_barang || '-')}</dd></div>
+        <div><dt>Lokasi</dt><dd>${esc(laporan.lokasi || '-')}</dd></div>
+        <div><dt>Deskripsi/ciri-ciri</dt><dd>${esc(laporan.deskripsi || '-')}</dd></div>
+        <div><dt>NIM</dt><dd>${esc(laporan.nim || '-')}</dd></div>
+        <div><dt>Nomor WhatsApp</dt><dd>${esc(laporan.nomor_whatsapp || '-')}</dd></div>
+        <div><dt>Tanggal dibuat</dt><dd>${formatTanggal(laporan.tanggal_dibuat)}</dd></div>
+        <div><dt>Tanggal diperbarui</dt><dd>${laporan.tanggal_diperbarui ? formatTanggal(laporan.tanggal_diperbarui) : 'Belum diperbarui'}</dd></div>
       </dl>
       ${status ? `<span class="tag ${status}">${status}</span>` : '<p class="status-invalid">Status laporan perlu ditetapkan ulang melalui tombol Perbarui Status.</p>'}
       <button type="button" class="btn btn-perbarui-status" data-id="${esc(id)}" data-status-valid="${Boolean(status)}">Perbarui Status</button>
       <div class="status-editor" data-status-editor="${esc(id)}" hidden>
         <label for="status-${i}">Status laporan
-          <select id="status-${i}" data-status-select>${STATUS.map((s) => `<option value="${s}"${s === status ? ' selected' : ''}>${s}</option>`).join('')}</select>
+          <select id="status-${i}" data-status-select>${STATUS.map((item) => `<option value="${item}"${item === status ? ' selected' : ''}>${item}</option>`).join('')}</select>
         </label>
         <div class="status-actions">
           <button type="button" class="btn btn-simpan-status" data-id="${esc(id)}">Simpan</button>
@@ -97,24 +188,40 @@ function gambarAdmin() {
     </article>`;
   }).join('');
 }
-document.addEventListener('change', (e) => {
-  const t = e.target;
-  if (!sesi()) return; // hanya admin yang boleh mengubah data
-  if (t.dataset.parkir !== undefined) {
-    muat(); // ambil data terbaru dulu supaya laporan baru dari pengunjung tidak tertimpa
-    const p = parkiran[t.dataset.parkir];
-    p.isi = Math.max(0, Math.min(p.kap, Number(t.value) || 0));
-    simpan(K_PARKIR, parkiran);
-    t.value = p.isi;
+
+async function muatLaporanAdmin() {
+  if (!sessionAdmin || !supabaseClient) return false;
+  try {
+    const { data, error } = await supabaseClient.from('laporan').select('*')
+      .order('tanggal_dibuat', { ascending: false });
+    if (error) throw error;
+    laporanAdmin = data || [];
+    if (!$('#panelAdmin').hidden) gambarAdmin();
+    return true;
+  } catch (error) {
+    console.error('Gagal memuat laporan admin dari Supabase.', error);
+    $('#adminLaporan').innerHTML = '<p class="galat">Daftar laporan gagal dimuat. Periksa koneksi lalu coba lagi.</p>';
+    setFeedbackAdmin('Daftar laporan gagal dimuat. Periksa koneksi lalu coba lagi.');
+    return false;
   }
+}
+
+document.addEventListener('change', (e) => {
+  const input = e.target;
+  if (!sessionAdmin || input.dataset.parkir === undefined) return;
+  muat();
+  const p = parkiran[input.dataset.parkir];
+  p.isi = Math.max(0, Math.min(p.kap, Number(input.value) || 0));
+  simpan(K_PARKIR, parkiran);
+  input.value = p.isi;
 });
 
 function kartuLaporan(id) {
   return [...document.querySelectorAll('.admin-report')].find((item) => item.dataset.reportId === id);
 }
-document.addEventListener('click', (e) => {
+document.addEventListener('click', async (e) => {
   const mulai = e.target.closest('.btn-perbarui-status');
-  if (mulai && sesi()) {
+  if (mulai && sessionAdmin) {
     const card = kartuLaporan(mulai.dataset.id);
     if (!card) return;
     card.querySelector('[data-status-editor]').hidden = false;
@@ -126,7 +233,7 @@ document.addEventListener('click', (e) => {
     return;
   }
   const batal = e.target.closest('.btn-batal-status');
-  if (batal && sesi()) {
+  if (batal && sessionAdmin) {
     const card = kartuLaporan(batal.dataset.id);
     if (card) {
       card.querySelector('[data-status-editor]').hidden = true;
@@ -135,62 +242,55 @@ document.addEventListener('click', (e) => {
     return;
   }
   const simpanStatus = e.target.closest('.btn-simpan-status');
-  if (!simpanStatus || !sesi()) return;
+  if (!simpanStatus || !sessionAdmin) return;
   const card = kartuLaporan(simpanStatus.dataset.id);
   const select = card?.querySelector('[data-status-select]');
   if (!card || !select || !STATUS.includes(select.value)) {
-    setFeedbackAdmin('Pilih status laporan yang valid.', 'gagal');
+    setFeedbackAdmin('Pilih status laporan yang valid.');
     return;
   }
   try {
-    muat();
-    const l = laporan.find((item) => String(item.kode || item.id || '') === simpanStatus.dataset.id);
-    if (!l) {
-      setFeedbackAdmin('Laporan tidak ditemukan. Muat ulang daftar lalu coba lagi.', 'gagal');
-      gambarAdmin();
-      return;
-    }
-    const statusSebelumnya = l.status;
-    const tanggalSebelumnya = l.tanggalDiperbarui;
-    l.status = select.value;
-    l.tanggalDiperbarui = new Date().toISOString();
-    try {
-      simpan(K_LAPORAN, laporan);
-    } catch (error) {
-      l.status = statusSebelumnya;
-      if (tanggalSebelumnya === undefined) delete l.tanggalDiperbarui;
-      else l.tanggalDiperbarui = tanggalSebelumnya;
-      throw error;
-    }
-    gambarAdmin();
-    setFeedbackAdmin('Status laporan berhasil diperbarui.', 'sukses');
+    const { data, error } = await supabaseClient.from('laporan')
+      .update({ status: select.value, tanggal_diperbarui: new Date().toISOString() })
+      .eq('id', simpanStatus.dataset.id).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Tidak ada laporan yang diperbarui.');
   } catch (error) {
-    console.error('Gagal memperbarui status laporan.', error);
-    setFeedbackAdmin('Status laporan gagal disimpan. Periksa penyimpanan browser lalu coba lagi.', 'gagal');
+    console.error('Gagal memperbarui status laporan di Supabase.', error);
+    setFeedbackAdmin('Status laporan gagal disimpan. Periksa koneksi lalu coba lagi.');
+    return;
   }
+  const diperbarui = await muatLaporanAdmin();
+  setFeedbackAdmin(diperbarui
+    ? 'Status laporan berhasil diperbarui.'
+    : 'Status tersimpan, tetapi daftar laporan gagal dimuat. Muat ulang halaman.', diperbarui ? 'sukses' : 'gagal');
 });
 
-// Hapus satu laporan dari riwayat (dengan konfirmasi)
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-hapus]');
-  if (!b || !sesi()) return;
-  const kode = b.dataset.hapus;
-  if (!confirm(`Hapus laporan ${kode}? Laporan hilang dari riwayat dan tidak bisa dikembalikan.`)) return;
-  muat();
-  laporan = laporan.filter((l) => l.kode !== kode);
-  simpan(K_LAPORAN, laporan);
-  gambarAdmin();
+document.addEventListener('click', async (e) => {
+  const button = e.target.closest('[data-hapus]');
+  if (!button || !sessionAdmin) return;
+  const id = button.dataset.hapus;
+  if (!confirm('Hapus laporan ini? Laporan tidak dapat dikembalikan.')) return;
+  try {
+    const { data, error } = await supabaseClient.from('laporan').delete()
+      .eq('id', id).select('id').maybeSingle();
+    if (error) throw error;
+    if (!data) throw new Error('Tidak ada laporan yang dihapus.');
+  } catch (error) {
+    console.error('Gagal menghapus laporan dari Supabase.', error);
+    setFeedbackAdmin('Laporan gagal dihapus. Periksa koneksi lalu coba lagi.');
+    return;
+  }
+  const diperbarui = await muatLaporanAdmin();
+  setFeedbackAdmin(diperbarui
+    ? 'Laporan berhasil dihapus.'
+    : 'Laporan terhapus, tetapi daftar gagal dimuat. Muat ulang halaman.', diperbarui ? 'sukses' : 'gagal');
 });
 
-// Laporan baru dari pengunjung muncul tanpa refresh (kecuali admin sedang mengisi kolom)
 addEventListener('data-berubah', () => {
   const id = document.querySelector('.layar:not([hidden])')?.id;
   if (id === 'dashAdmin') gambarDash();
-  if (id === 'panelAdmin' && !document.activeElement?.closest('#panelAdmin input, #panelAdmin select')) gambarAdmin();
+  if (id === 'panelAdmin' && !document.activeElement?.closest('#panelAdmin input, #panelAdmin select')) gambarParkirAdmin();
 });
 
-(function pulihkan() {
-  let id = sessionStorage.getItem('sp_layar_a') || 'loginAdmin';
-  if (!document.getElementById(id)) id = 'loginAdmin';
-  tampil(id, 'tanpa');
-})();
+void pulihkanSesi();

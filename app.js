@@ -1,13 +1,7 @@
 // ===== Halaman pengunjung (index.html): tanpa akun, langsung masuk =====
 const LANGKAH = ['Menunggu', 'Diproses', 'Ditemukan'];
-let draf = null, filter = 'Semua';
-
-// Penanda perangkat (bukan akun): menandai laporan yang dibuat dari perangkat ini
-const idTamu = (() => {
-  let t = localStorage.getItem('sp_tamu');
-  if (!t) { t = 't' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('sp_tamu', t); }
-  return t;
-})();
+const supabaseClient = window.supabaseClient;
+let draf = null, filter = 'Semua', laporanPublik = [];
 
 // ----- Masuk sebagai pengunjung (hilang saat tab ditutup) -----
 const masukSbg = () => sessionStorage.getItem('sp_masuk_p') === '1';
@@ -22,7 +16,7 @@ function tampil(id, arah = 'maju', opsi = {}) {
   $('#namaPengguna').textContent = masukSbg() ? 'Pengunjung' : '';
   $('#btnHeader').hidden = !masukSbg();
   if (id === 'beranda') gambarParkir();
-  if (id === 'publik') siapkanPublik();
+  if (id === 'publik') void siapkanPublik();
   if (id === 'status') siapkanStatus(opsi);
   scrollTo(0, 0);
 }
@@ -35,27 +29,35 @@ $('#btnHeader').addEventListener('click', () => { sessionStorage.removeItem('sp_
 
 const TOKEN_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 const normalisasiToken = (token) => String(token).trim().replace(/[\s-]/g, '').toUpperCase();
-function tokenBaru() {
+const tokenDatabase = (token) => token.startsWith('PKR') && token.length === 9
+  ? `${token.slice(0, 3)}-${token.slice(3)}` : token;
+function tokenAcak() {
   if (!globalThis.crypto || typeof globalThis.crypto.getRandomValues !== 'function') {
     throw new Error('Browser ini tidak mendukung pembuatan token aman.');
   }
-  const tersimpan = new Set(laporan.map((l) => normalisasiToken(l.token || '')));
   const batasByte = Math.floor(256 / TOKEN_ALPHABET.length) * TOKEN_ALPHABET.length;
-  for (let percobaan = 0; percobaan < 20; percobaan++) {
-    let isi = '';
-    while (isi.length < 6) {
-      const bytes = new Uint8Array(16);
-      globalThis.crypto.getRandomValues(bytes);
-      for (const byte of bytes) {
-        if (byte >= batasByte) continue;
-        isi += TOKEN_ALPHABET[byte % TOKEN_ALPHABET.length];
-        if (isi.length === 6) break;
-      }
+  let isi = '';
+  while (isi.length < 6) {
+    const bytes = new Uint8Array(16);
+    globalThis.crypto.getRandomValues(bytes);
+    for (const byte of bytes) {
+      if (byte >= batasByte) continue;
+      isi += TOKEN_ALPHABET[byte % TOKEN_ALPHABET.length];
+      if (isi.length === 6) break;
     }
-    const token = 'PKR-' + isi;
-    if (!tersimpan.has(normalisasiToken(token))) return token;
   }
-  throw new Error('Token unik tidak dapat dibuat. Silakan coba lagi.');
+  return 'PKR-' + isi;
+}
+async function tokenBaru() {
+  if (!supabaseClient) throw new Error('Supabase belum dikonfigurasi.');
+  for (let percobaan = 0; percobaan < 20; percobaan++) {
+    const token = tokenAcak();
+    const { data, error } = await supabaseClient.from('laporan').select('id').eq('token', token).limit(1);
+    if (error) throw error;
+    if (Array.isArray(data) && data.length === 0) return token;
+    if (!Array.isArray(data)) throw new Error('Respons pemeriksaan token tidak valid.');
+  }
+  throw new Error('Token unik tidak dapat dibuat.');
 }
 
 // ----- Beranda: status parkiran -----
@@ -79,46 +81,36 @@ $('#formBuat').addEventListener('submit', (e) => {
     <dt>Nomor WhatsApp</dt><dd>${esc(draf.wa)}</dd><dt>Foto</dt><dd>${draf.foto ? esc(draf.foto) : 'Tidak ada'}</dd>`;
   tampil('periksa');
 });
-$('#btnKirim').addEventListener('click', () => {
+$('#btnKirim').addEventListener('click', async () => {
   if (!draf) return tampil('formLapor', 'mundur');
   const galat = $('#galatKirim');
   galat.hidden = true;
   galat.textContent = '';
-  try {
-    muat();
-  } catch (error) {
-    console.error('Gagal memuat data laporan.', error);
-    galat.textContent = 'Data laporan tidak dapat dimuat. Silakan coba lagi.';
-    galat.hidden = false;
-    return;
-  }
   let token;
   try {
-    token = tokenBaru();
+    token = await tokenBaru();
+    const { error } = await supabaseClient.from('laporan').insert({
+      token,
+      nama_pelapor: draf.pelapor,
+      nim: draf.nim,
+      jenis_barang: draf.barang,
+      lokasi: draf.lokasi,
+      deskripsi: draf.ciri,
+      nomor_whatsapp: draf.wa,
+      status: 'Menunggu',
+    });
+    if (error) throw error;
   } catch (error) {
-    console.error('Gagal membuat token laporan.', error);
-    galat.textContent = error.message;
+    console.error('Gagal menyimpan laporan ke Supabase.', error);
+    galat.textContent = 'Laporan tidak dapat disimpan. Periksa koneksi lalu coba lagi.';
     galat.hidden = false;
     return;
   }
-  let kode;
-  let laporanBaru;
-  try {
-    kode = kodeBaru();
-    laporanBaru = { ...draf, kode, token, status: 'Menunggu', waktu: Date.now(), pemilik: idTamu };
-    simpan(K_LAPORAN, [...laporan, laporanBaru]);
-  } catch (error) {
-    console.error('Gagal menyimpan laporan.', error);
-    galat.textContent = 'Laporan tidak dapat disimpan. Periksa penyimpanan browser lalu coba lagi.';
-    galat.hidden = false;
-    return;
-  }
-  laporan.push(laporanBaru);
   draf = null;
   $('#formBuat').reset();
   $('#tokenValue').value = token;
   $('#tokenCopyFeedback').textContent = '';
-  tampil('status', 'maju', { kode, baru: true });
+  tampil('status', 'maju', { baru: true });
   $('#tokenModal').showModal();
 });
 $('#btnSalinToken').addEventListener('click', async () => {
@@ -162,23 +154,23 @@ function hasilStatusToken(l) {
     return;
   }
   const langkahAktif = LANGKAH.indexOf(status);
-  const tanggalDibuat = formatTanggal(l.tanggalDibuat || l.waktu);
-  const tanggalDiperbarui = l.tanggalDiperbarui
-    ? `<div><dt>Tanggal diperbarui</dt><dd>${formatTanggal(l.tanggalDiperbarui)}</dd></div>` : '';
+  const tanggalDibuat = formatTanggal(l.tanggal_dibuat);
+  const tanggalDiperbarui = l.tanggal_diperbarui
+    ? `<div><dt>Tanggal diperbarui</dt><dd>${formatTanggal(l.tanggal_diperbarui)}</dd></div>` : '';
   $('#hasilToken').innerHTML = `<article class="kartu hasil-token">
     <div class="hasil-token-heading"><h3>Status terbaru</h3><span class="tag ${status}">${status}</span></div>
     <dl class="token-detail-grid">
-      <div><dt>Nama pelapor</dt><dd>${esc(l.pelapor || '-')}</dd></div>
-      <div><dt>Jenis barang</dt><dd>${esc(l.barang || '-')}</dd></div>
+      <div><dt>Nama pelapor</dt><dd>${esc(l.nama_pelapor || '-')}</dd></div>
+      <div><dt>Jenis barang</dt><dd>${esc(l.jenis_barang || '-')}</dd></div>
       <div><dt>Lokasi</dt><dd>${esc(l.lokasi || '-')}</dd></div>
-      <div><dt>Deskripsi/ciri-ciri</dt><dd>${esc(l.ciri || '-')}</dd></div>
+      <div><dt>Deskripsi/ciri-ciri</dt><dd>${esc(l.deskripsi || '-')}</dd></div>
       <div><dt>Tanggal dibuat</dt><dd>${tanggalDibuat}</dd></div>
       ${tanggalDiperbarui}
     </dl>
     <ol class="token-timeline" aria-label="Tahapan status laporan">${LANGKAH.map((t, i) => `<li class="${i < langkahAktif ? 'selesai' : i === langkahAktif ? 'aktif' : ''}"><span class="timeline-number" aria-hidden="true">${i + 1}</span><span>${t}</span></li>`).join('')}</ol>
   </article>`;
 }
-function cekStatusToken() {
+async function cekStatusToken() {
   const input = $('#inputToken');
   const hasil = $('#hasilToken');
   const token = normalisasiToken(input.value);
@@ -186,39 +178,58 @@ function cekStatusToken() {
     hasil.innerHTML = '<p class="galat" role="alert">Masukkan token laporan terlebih dahulu.</p>';
     return;
   }
+  if (!supabaseClient) {
+    hasil.innerHTML = '<p class="galat" role="alert">Gagal memeriksa token. Periksa koneksi Anda lalu coba lagi.</p>';
+    return;
+  }
   try {
-    muat();
-    const cocok = laporan.find((l) => normalisasiToken(l.token || '') === token);
-    if (!cocok) {
+    const { data, error } = await supabaseClient.rpc('cek_laporan_token', { p_token: token });
+    if (error) throw error;
+    const laporan = Array.isArray(data) && data.length > 0 ? data[0] : null;
+    if (!laporan) {
       hasil.innerHTML = '<p class="galat" role="alert">Token tidak ditemukan. Periksa kembali token Anda atau hubungi admin.</p>';
       return;
     }
-    hasilStatusToken(cocok);
+    hasilStatusToken(laporan);
   } catch (error) {
-    console.error('Gagal mencari status laporan berdasarkan token.', error);
-    hasil.innerHTML = '<p class="galat" role="alert">Data laporan tidak dapat dibaca. Silakan coba lagi.</p>';
+    console.error('Gagal memeriksa token di Supabase.', error);
+    hasil.innerHTML = '<p class="galat" role="alert">Gagal memeriksa token. Periksa koneksi Anda lalu coba lagi.</p>';
   }
 }
-$('#formCekToken').addEventListener('submit', (e) => { e.preventDefault(); cekStatusToken(); });
-$('#btnCekToken').addEventListener('click', (e) => { e.preventDefault(); cekStatusToken(); });
+$('#formCekToken').addEventListener('submit', (e) => { e.preventDefault(); void cekStatusToken(); });
+$('#btnCekToken').addEventListener('click', (e) => { e.preventDefault(); void cekStatusToken(); });
 
 // ----- Laporan publik (bisa dilihat siapa saja; nomor WhatsApp tidak ditampilkan) -----
-function siapkanPublik() {
+async function siapkanPublik() {
   $('#kembaliPublik').dataset.ke = masukSbg() ? 'menuLapor' : 'masuk';
-  gambarPublik(true);
+  $('#daftarPublik').innerHTML = '<p>Memuat laporan...</p>';
+  if (!supabaseClient) {
+    $('#daftarPublik').innerHTML = '<p class="galat">Daftar laporan tidak dapat dimuat. Periksa koneksi lalu coba lagi.</p>';
+    return;
+  }
+  try {
+    const { data, error } = await supabaseClient.from('laporan')
+      .select('jenis_barang, lokasi, status').order('tanggal_dibuat', { ascending: false });
+    if (error) throw error;
+    laporanPublik = data || [];
+    gambarPublik(true);
+  } catch (error) {
+    console.error('Gagal memuat daftar laporan publik dari Supabase.', error);
+    $('#daftarPublik').innerHTML = '<p class="galat">Daftar laporan tidak dapat dimuat. Periksa koneksi lalu coba lagi.</p>';
+  }
 }
 function gambarPublik(animasi) {
-  $('#filter').innerHTML = ['Semua', 'Diproses', 'Ditemukan'].map((f) => `<button aria-pressed="${f === filter}" data-f="${f}">${f}</button>`).join('');
+  $('#filter').innerHTML = ['Semua', ...LANGKAH].map((f) => `<button aria-pressed="${f === filter}" data-f="${f}">${f}</button>`).join('');
   const q = $('#cari').value.trim().toLowerCase();
   const cocok = (l) => {
     const s = statusLaporan(l);
-    return (filter === 'Semua' || s === filter) && (l.barang + ' ' + l.lokasi).toLowerCase().includes(q);
+    return (filter === 'Semua' || s === filter) && (l.jenis_barang + ' ' + l.lokasi).toLowerCase().includes(q);
   };
-  const hasil = [...laporan].reverse().filter(cocok);
+  const hasil = laporanPublik.filter(cocok);
   $('#daftarPublik').innerHTML = hasil.length
     ? hasil.map((l, i) => {
       const status = statusLaporan(l);
-      return `<article class="item ${animasi ? 'naik' : ''}" style="--i:${Math.min(i, 8)}"><strong>${esc(l.barang)}</strong><span>${esc(l.lokasi)}</span>${status ? `<span class="tag ${status}">${status}</span>` : '<span class="status-invalid">Status perlu diperiksa admin</span>'}</article>`;
+      return `<article class="item ${animasi ? 'naik' : ''}" style="--i:${Math.min(i, 8)}"><strong>${esc(l.jenis_barang)}</strong><span>${esc(l.lokasi)}</span>${status ? `<span class="tag ${status}">${status}</span>` : '<span class="status-invalid">Status perlu diperiksa admin</span>'}</article>`;
     }).join('')
     : '<p>Belum ada laporan yang cocok. Coba kata kunci lain.</p>';
 }
@@ -229,8 +240,6 @@ $('#filter').addEventListener('click', (e) => { if (e.target.dataset.f) { filter
 addEventListener('data-berubah', () => {
   const id = document.querySelector('.layar:not([hidden])')?.id;
   if (id === 'beranda') gambarParkir();
-  if (id === 'publik') gambarPublik(false);
-  if (id === 'status' && $('#inputToken').value.trim()) cekStatusToken();
 });
 
 // ----- Setelah refresh (Ctrl+R), kembali ke layar terakhir -----

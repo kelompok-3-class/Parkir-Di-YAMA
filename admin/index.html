@@ -12,7 +12,7 @@
 <body class="admin-app">
 <header>
   <div class="logo"><span class="badge" role="img" aria-label="Logo Universitas Yatsi Madani"></span><div class="brand-copy"><h1>Parkir Di-YAMA</h1><p class="brand-description">Web ini dibuat untuk cek ketersediaan parkiran Universitas Yatsi Madani</p></div><span class="peran">ADMIN</span></div>
-  <div class="akun"><button id="btnHeader" class="kecil" hidden>Keluar</button></div>
+  <div class="akun"><button id="btnHeader" class="kecil" hidden>Logout</button></div>
 </header>
 <main>
 
@@ -20,7 +20,7 @@
 <section id="loginAdmin" class="layar">
   <h2>Login admin</h2>
   <form id="formLogin" class="kartu">
-    <label>Username admin<input id="user" required autocomplete="username"></label>
+    <label>Email<input id="email" type="email" required autocomplete="username" placeholder="admin@uym.ac.id"></label>
     <label>Password<input id="pass" type="password" required autocomplete="current-password"></label>
     <p id="galatLogin" class="galat" role="alert"></p>
     <button class="btn">Masuk</button>
@@ -34,7 +34,7 @@
   <div id="ringkas" class="ringkas"></div>
   <p id="infoParkir" class="kartu baris-info"></p>
   <button class="btn" data-ke="panelAdmin">Kelola Data</button>
-  <button id="btnKeluar" class="btn outline">Keluar</button>
+  <button id="btnKeluar" class="btn outline">Logout</button>
 </section>
 
 <!-- Kelola data -->
@@ -49,6 +49,8 @@
 </section>
 
 </main>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+<script src="/supabase.js"></script>
 <script src="/data.js"></script>
 <script src="/admin.js"></script>
 </body>
