@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Barlow:wght@400;600&family=Barlow+Semi+Condensed:wght@600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+<title>Parkir Di-YAMA</title>
+<link rel="icon" href="data:image/png;base64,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">
+</head>
+<body>
+<header>
+  <div class="logo"><span class="badge" role="img" aria-label="Logo Universitas Yatsi Madani"></span><h1>Parkir Di-YAMA</h1></div>
+  <div class="akun"><span id="namaPengguna"></span><button id="btnHeader" class="kecil" hidden>Keluar</button></div>
+</header>
+<main>
+
+<!-- Halaman awal pengunjung (tanpa akun) -->
+<section id="masuk" class="layar">
+  <h2>Selamat datang</h2>
+  <div class="kartu naik"><h3>Pengunjung</h3><p>Mahasiswa, dosen, dan staff. Tidak perlu akun atau pendaftaran.</p><button id="btnMasuk" class="btn">Masuk sebagai Pengunjung</button></div>
+  <button class="btn teks" data-ke="publik">Lihat laporan kehilangan</button>
+</section>
+
+<!-- Beranda -->
+<section id="beranda" class="layar" hidden>
+  <h2>Status parkiran</h2>
+  <div id="daftarParkir"></div>
+  <div class="legenda"><span><i class="titik penuh"></i>Penuh</span><span><i class="titik hampir"></i>Hampir penuh</span><span><i class="titik tersedia"></i>Tersedia</span></div>
+  <button class="btn" data-ke="menuLapor">Lapor Kehilangan</button>
+</section>
+
+<!-- Menu lapor -->
+<section id="menuLapor" class="layar" hidden>
+  <h2>Lapor kehilangan</h2>
+  <button class="pilihan naik" style="--i:0" data-ke="formLapor"><span><strong>Buat Laporan</strong><small>Laporkan barang hilang</small></span><span class="panah">&rsaquo;</span></button>
+  <button class="pilihan naik" style="--i:1" data-ke="publik"><span><strong>Lihat Laporan</strong><small>Daftar laporan publik</small></span><span class="panah">&rsaquo;</span></button>
+  <button class="pilihan naik" style="--i:2" data-ke="status"><span><strong>Cek Status Laporan</strong><small>Masukkan kode laporan</small></span><span class="panah">&rsaquo;</span></button>
+  <button class="btn teks" data-ke="beranda" data-balik>Kembali ke Beranda</button>
+</section>
+
+<!-- Formulir -->
+<section id="formLapor" class="layar" hidden>
+  <h2>Buat laporan</h2>
+  <form id="formBuat" class="kartu">
+    <label>Nama pelapor *<input id="nama" required autocomplete="name" placeholder="Nama kamu"></label>
+    <label>NIM *<input id="nim" required inputmode="numeric" pattern="[0-9]{5,20}" title="Hanya angka, 5 sampai 20 digit" placeholder="Contoh: 2023001"></label>
+    <label>Nama barang *<input id="barang" required placeholder="Contoh: Dompet hitam"></label>
+    <label>Ciri-ciri atau keterangan barang *<textarea id="ciri" required maxlength="300" rows="3" placeholder="Contoh: warna, merek, isi, atau tanda khusus"></textarea></label>
+    <label>Lokasi terakhir *<input id="lokasi" required placeholder="Contoh: Basement P1"></label>
+    <label>Nomor WhatsApp *<input id="wa" required inputmode="numeric" pattern="08[0-9]{8,12}" title="Awali dengan 08, lalu 8 sampai 12 angka" placeholder="08xxxxxxxxxx"></label>
+    <label>Foto barang<input id="foto" type="file" accept="image/*"></label>
+    <p class="info">Laporan berlaku 7×24 jam sejak dikirim.</p>
+    <button class="btn">Periksa Data</button>
+  </form>
+  <button class="btn teks" data-ke="menuLapor" data-balik>Kembali</button>
+</section>
+
+<!-- Periksa data -->
+<section id="periksa" class="layar" hidden>
+  <h2>Periksa data</h2>
+  <dl id="ringkasan" class="kartu"></dl>
+  <p class="info">Laporan berlaku 7×24 jam sejak dikirim.</p>
+  <div class="dua"><button class="btn outline" data-ke="formLapor" data-balik>Ubah Data</button><button id="btnKirim" class="btn">Kirim</button></div>
+</section>
+
+<!-- Konfirmasi dan status laporan -->
+<section id="status" class="layar" hidden>
+  <h2>Status laporan</h2>
+  <div id="bannerKirim"></div>
+  <form id="formCek" class="kartu">
+    <label>Kode laporan<input id="kodeCek" required placeholder="LHG-001"></label>
+    <button class="btn">Cek Status</button>
+  </form>
+  <div id="hasilStatus"></div>
+  <h3>Laporan saya</h3>
+  <div id="daftarSaya"></div>
+  <button class="btn teks" data-ke="beranda" data-balik>Kembali ke Beranda</button>
+</section>
+
+<!-- Laporan publik -->
+<section id="publik" class="layar" hidden>
+  <h2>Laporan kehilangan</h2>
+  <input id="cari" type="search" placeholder="Cari barang atau lokasi" aria-label="Cari laporan">
+  <div class="filter" id="filter"></div>
+  <div id="daftarPublik"></div>
+  <button id="kembaliPublik" class="btn teks" data-ke="masuk" data-balik>Kembali</button>
+</section>
+
+</main>
+<script src="data.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
