@@ -1,8 +1,8 @@
 // ===== Halaman pengunjung (index.html): tanpa akun, langsung masuk =====
-const LANGKAH = ['Diterima', 'Sedang diproses', 'Ditemukan atau selesai'];
+const LANGKAH = ['Menunggu', 'Diproses', 'Ditemukan'];
 let draf = null, filter = 'Semua';
 
-// Penanda perangkat (bukan akun): dipakai supaya "Laporan saya" tahu laporan mana yang dibuat dari perangkat ini
+// Penanda perangkat (bukan akun): menandai laporan yang dibuat dari perangkat ini
 const idTamu = (() => {
   let t = localStorage.getItem('sp_tamu');
   if (!t) { t = 't' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36); localStorage.setItem('sp_tamu', t); }
@@ -34,7 +34,7 @@ $('#btnMasuk').addEventListener('click', () => { sessionStorage.setItem('sp_masu
 $('#btnHeader').addEventListener('click', () => { sessionStorage.removeItem('sp_masuk_p'); tampil('masuk', 'mundur'); });
 
 const TOKEN_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
-const normalisasiToken = (token) => String(token).replace(/[\s-]/g, '').toUpperCase();
+const normalisasiToken = (token) => String(token).trim().replace(/[\s-]/g, '').toUpperCase();
 function tokenBaru() {
   if (!globalThis.crypto || typeof globalThis.crypto.getRandomValues !== 'function') {
     throw new Error('Browser ini tidak mendukung pembuatan token aman.');
@@ -138,45 +138,69 @@ $('#btnTutupToken').addEventListener('click', () => $('#tokenModal').close());
 $('#tokenModal').addEventListener('close', () => {
   $('#tokenValue').value = '';
   $('#tokenCopyFeedback').textContent = '';
-  $('#kodeCek').focus();
+  $('#inputToken').focus();
 });
 const centang = '<svg class="cek" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" pathLength="1" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
-function gambarSaya() {
-  const saya = [...laporan].reverse().filter((l) => l.pemilik === idTamu);
-  $('#daftarSaya').innerHTML = saya.length
-    ? saya.map((l) => `<button class="item" data-kode="${esc(l.kode)}"><strong>${esc(l.barang)}</strong><span>${esc(l.kode)}</span><span class="tag ${statusEf(l)}">${statusEf(l)}</span></button>`).join('')
-    : '<p>Belum ada laporan yang dibuat dari perangkat ini.</p>';
-}
-function siapkanStatus(opsi) {
+function siapkanStatus(opsi = {}) {
   $('#bannerKirim').innerHTML = opsi.baru
     ? `<div class="banner">${centang}<div><strong>Laporan terkirim</strong><br>Token laporan ditampilkan satu kali pada konfirmasi.</div></div>` : '';
-  $('#kodeCek').value = opsi.kode || '';
-  $('#hasilStatus').innerHTML = '';
-  gambarSaya();
-  if (opsi.kode) cekStatus();
 }
-function cekStatus() {
-  const kode = $('#kodeCek').value.trim().toUpperCase();
-  const l = laporan.find((x) => x.kode === kode);
-  if (!l) { $('#hasilStatus').innerHTML = '<p class="galat">Kode tidak ditemukan. Periksa kode lalu coba lagi.</p>'; return; }
-  const ef = statusEf(l);
-  if (ef === 'Kedaluwarsa') {
-    $('#hasilStatus').innerHTML = `<div class="kartu naik"><strong>${esc(l.kode)}: ${esc(l.barang)}</strong>
-      <p class="galat">Kedaluwarsa. Batas 7×24 jam sudah habis.</p>
-      <button class="btn outline" data-ke="formLapor">Buat Laporan Baru</button></div>`;
+function formatTanggal(value) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return 'Tanggal tidak tersedia';
+  const tanggal = date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  const jam = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  return `${tanggal}, ${jam}`;
+}
+function statusLaporan(l) {
+  return LANGKAH.includes(l.status) ? l.status : null;
+}
+function hasilStatusToken(l) {
+  const status = statusLaporan(l);
+  if (!status) {
+    $('#hasilToken').innerHTML = '<p class="galat" role="alert">Status laporan belum tersedia. Silakan hubungi admin.</p>';
     return;
   }
-  const langkah = l.status === 'Menunggu' ? ['Menunggu', 'Diproses', 'Ditemukan'] : LANGKAH;
-  const i = l.status === 'Menunggu' ? 0 : ef === 'Diterima' ? 0 : ef === 'Diproses' ? 1 : 2;
-  const sisa = l.status !== 'Menunggu' && i < 2 ? `<p class="info">${teksSisa(l)}</p>` : '';
-  $('#hasilStatus').innerHTML = `<div class="kartu"><strong>${esc(l.kode)}: ${esc(l.barang)}</strong>
-    <ol class="langkah">${langkah.map((t, n) => `<li class="${n < i ? 'selesai' : n === i ? 'aktif' : ''}">${t}</li>`).join('')}</ol>${sisa}</div>`;
+  const langkahAktif = LANGKAH.indexOf(status);
+  const tanggalDibuat = formatTanggal(l.tanggalDibuat || l.waktu);
+  const tanggalDiperbarui = l.tanggalDiperbarui
+    ? `<div><dt>Tanggal diperbarui</dt><dd>${formatTanggal(l.tanggalDiperbarui)}</dd></div>` : '';
+  $('#hasilToken').innerHTML = `<article class="kartu hasil-token">
+    <div class="hasil-token-heading"><h3>Status terbaru</h3><span class="tag ${status}">${status}</span></div>
+    <dl class="token-detail-grid">
+      <div><dt>Nama pelapor</dt><dd>${esc(l.pelapor || '-')}</dd></div>
+      <div><dt>Jenis barang</dt><dd>${esc(l.barang || '-')}</dd></div>
+      <div><dt>Lokasi</dt><dd>${esc(l.lokasi || '-')}</dd></div>
+      <div><dt>Deskripsi/ciri-ciri</dt><dd>${esc(l.ciri || '-')}</dd></div>
+      <div><dt>Tanggal dibuat</dt><dd>${tanggalDibuat}</dd></div>
+      ${tanggalDiperbarui}
+    </dl>
+    <ol class="token-timeline" aria-label="Tahapan status laporan">${LANGKAH.map((t, i) => `<li class="${i < langkahAktif ? 'selesai' : i === langkahAktif ? 'aktif' : ''}"><span class="timeline-number" aria-hidden="true">${i + 1}</span><span>${t}</span></li>`).join('')}</ol>
+  </article>`;
 }
-$('#formCek').addEventListener('submit', (e) => { e.preventDefault(); cekStatus(); });
-document.addEventListener('click', (e) => {
-  const b = e.target.closest('[data-kode]');
-  if (b) { $('#kodeCek').value = b.dataset.kode; cekStatus(); }
-});
+function cekStatusToken() {
+  const input = $('#inputToken');
+  const hasil = $('#hasilToken');
+  const token = normalisasiToken(input.value);
+  if (!token) {
+    hasil.innerHTML = '<p class="galat" role="alert">Masukkan token laporan terlebih dahulu.</p>';
+    return;
+  }
+  try {
+    muat();
+    const cocok = laporan.find((l) => normalisasiToken(l.token || '') === token);
+    if (!cocok) {
+      hasil.innerHTML = '<p class="galat" role="alert">Token tidak ditemukan. Periksa kembali token Anda atau hubungi admin.</p>';
+      return;
+    }
+    hasilStatusToken(cocok);
+  } catch (error) {
+    console.error('Gagal mencari status laporan berdasarkan token.', error);
+    hasil.innerHTML = '<p class="galat" role="alert">Data laporan tidak dapat dibaca. Silakan coba lagi.</p>';
+  }
+}
+$('#formCekToken').addEventListener('submit', (e) => { e.preventDefault(); cekStatusToken(); });
+$('#btnCekToken').addEventListener('click', (e) => { e.preventDefault(); cekStatusToken(); });
 
 // ----- Laporan publik (bisa dilihat siapa saja; nomor WhatsApp tidak ditampilkan) -----
 function siapkanPublik() {
@@ -187,12 +211,15 @@ function gambarPublik(animasi) {
   $('#filter').innerHTML = ['Semua', 'Diproses', 'Ditemukan'].map((f) => `<button aria-pressed="${f === filter}" data-f="${f}">${f}</button>`).join('');
   const q = $('#cari').value.trim().toLowerCase();
   const cocok = (l) => {
-    const s = statusEf(l);
-    return (filter === 'Semua' || s === filter || (filter === 'Ditemukan' && s === 'Selesai')) && (l.barang + ' ' + l.lokasi).toLowerCase().includes(q);
+    const s = statusLaporan(l);
+    return (filter === 'Semua' || s === filter) && (l.barang + ' ' + l.lokasi).toLowerCase().includes(q);
   };
   const hasil = [...laporan].reverse().filter(cocok);
   $('#daftarPublik').innerHTML = hasil.length
-    ? hasil.map((l, i) => `<article class="item ${animasi ? 'naik' : ''}" style="--i:${Math.min(i, 8)}"><strong>${esc(l.barang)}</strong><span>${esc(l.lokasi)}</span><span class="tag ${statusEf(l)}">${statusEf(l)}</span></article>`).join('')
+    ? hasil.map((l, i) => {
+      const status = statusLaporan(l);
+      return `<article class="item ${animasi ? 'naik' : ''}" style="--i:${Math.min(i, 8)}"><strong>${esc(l.barang)}</strong><span>${esc(l.lokasi)}</span>${status ? `<span class="tag ${status}">${status}</span>` : '<span class="status-invalid">Status perlu diperiksa admin</span>'}</article>`;
+    }).join('')
     : '<p>Belum ada laporan yang cocok. Coba kata kunci lain.</p>';
 }
 $('#cari').addEventListener('input', () => gambarPublik(false));
@@ -203,7 +230,7 @@ addEventListener('data-berubah', () => {
   const id = document.querySelector('.layar:not([hidden])')?.id;
   if (id === 'beranda') gambarParkir();
   if (id === 'publik') gambarPublik(false);
-  if (id === 'status') { gambarSaya(); if ($('#hasilStatus').innerHTML) cekStatus(); }
+  if (id === 'status' && $('#inputToken').value.trim()) cekStatusToken();
 });
 
 // ----- Setelah refresh (Ctrl+R), kembali ke layar terakhir -----

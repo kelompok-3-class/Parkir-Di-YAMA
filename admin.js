@@ -1,6 +1,6 @@
 // ===== Halaman admin (admin.html): login, dashboard, kelola parkiran dan laporan =====
 const ADMIN = { user: 'admin', pass: 'admin123' }; // hanya untuk prototipe, bukan keamanan sungguhan
-const STATUS = ['Menunggu', 'Diterima', 'Diproses', 'Ditemukan', 'Selesai'];
+const STATUS = ['Menunggu', 'Diproses', 'Ditemukan'];
 
 const sesi = () => { try { return JSON.parse(sessionStorage.getItem('sp_sesi_a')); } catch { return null; } };
 const boleh = (id) => id === 'loginAdmin' || !!sesi();
@@ -12,7 +12,11 @@ function tampil(id, arah = 'maju') {
   sessionStorage.setItem('sp_layar_a', id);
   $('#btnHeader').hidden = !sesi();
   if (id === 'dashAdmin') gambarDash();
-  if (id === 'panelAdmin') gambarAdmin();
+  if (id === 'panelAdmin') {
+    $('#adminFeedback').hidden = true;
+    $('#adminFeedback').textContent = '';
+    gambarAdmin();
+  }
   scrollTo(0, 0);
 }
 document.addEventListener('click', (e) => {
@@ -33,43 +37,136 @@ $('#formLogin').addEventListener('submit', (e) => {
 });
 
 function gambarDash() {
-  const aktif = (l) => ['Menunggu', 'Diterima', 'Diproses'].includes(statusEf(l));
-  const n = {
-    baru: laporan.filter((l) => ['Menunggu', 'Diterima'].includes(statusEf(l))).length,
-    proses: laporan.filter((l) => statusEf(l) === 'Diproses').length,
-    temu: laporan.filter((l) => ['Ditemukan', 'Selesai'].includes(statusEf(l))).length,
-    habis: laporan.filter((l) => aktif(l) && sisaMs(l) < 24 * JAM).length,
-  };
-  $('#ringkas').innerHTML = [['baru', 'Laporan baru'], ['proses', 'Diproses'], ['temu', 'Ditemukan'], ['habis', 'Hampir habis']]
-    .map(([k, t], i) => `<div class="tile naik ${k === 'habis' ? 'waspada' : ''}" style="--i:${i}"><b data-t="${n[k]}">0</b><span>${t}</span></div>`).join('');
+  const jumlah = Object.fromEntries(STATUS.map((status) => [status, laporan.filter((l) => statusLaporan(l) === status).length]));
+  const tidakValid = laporan.filter((l) => !statusLaporan(l)).length;
+  $('#dashboardFeedback').hidden = !tidakValid;
+  $('#dashboardFeedback').textContent = tidakValid
+    ? `${tidakValid} laporan memiliki status yang perlu diperiksa di halaman Kelola Data.` : '';
+  $('#ringkas').innerHTML = STATUS
+    .map((status, i) => `<div class="tile naik" style="--i:${i}"><b data-t="${jumlah[status]}">0</b><span>${status}</span></div>`).join('');
   const penuh = parkiran.filter((p) => p.isi >= p.kap).length;
   $('#infoParkir').innerHTML = `<span>Parkiran penuh</span><span><b data-t="${penuh}">0</b> dari ${parkiran.length}</span>`;
   animasiAngka($('#dashAdmin'));
+}
+function statusLaporan(l) {
+  return STATUS.includes(l.status) ? l.status : null;
+}
+function formatTanggal(value) {
+  const date = value ? new Date(value) : null;
+  if (!date || Number.isNaN(date.getTime())) return 'Tanggal tidak tersedia';
+  const tanggal = date.toLocaleDateString('id-ID', { day: 'numeric', month: 'long', year: 'numeric' });
+  const jam = `${String(date.getHours()).padStart(2, '0')}:${String(date.getMinutes()).padStart(2, '0')}`;
+  return `${tanggal}, ${jam}`;
+}
+function setFeedbackAdmin(message, jenis) {
+  const feedback = $('#adminFeedback');
+  feedback.textContent = message;
+  feedback.className = `admin-feedback ${jenis}`;
+  feedback.hidden = false;
 }
 function gambarAdmin() {
   $('#adminParkir').innerHTML = parkiran.map((p, i) => `<label>${p.kode} ${p.nama} (kapasitas ${p.kap})
     <input type="number" min="0" max="${p.kap}" value="${p.isi}" data-parkir="${i}"></label>`).join('');
   if (!laporan.length) { $('#adminLaporan').innerHTML = '<p>Belum ada laporan masuk.</p>'; return; }
-  $('#adminLaporan').innerHTML = laporan.map((l, i) => `<div class="item"><strong>${esc(l.kode)} ${esc(l.barang)}</strong>
-    <span>Pelapor: ${esc(l.pelapor || '-')}${l.nim ? ', NIM ' + esc(l.nim) : ''}</span>
-    ${l.ciri ? `<span>Ciri-ciri: ${esc(l.ciri)}</span>` : ''}
-    <span>${esc(l.lokasi)}, WhatsApp ${esc(l.wa)}</span><span>${l.status === 'Menunggu' ? 'Menunggu tindak lanjut' : ['Diterima', 'Diproses'].includes(l.status) ? teksSisa(l) : 'Selesai ditangani'}</span>
-    <select data-lap="${esc(l.kode)}" aria-label="Status ${esc(l.kode)}">${STATUS.map((s) => `<option${s === l.status ? ' selected' : ''}>${s}</option>`).join('')}</select>
-    <button class="btn bahaya" data-hapus="${esc(l.kode)}">Hapus laporan</button></div>`).reverse().join('');
+  $('#adminLaporan').innerHTML = [...laporan].reverse().map((l, i) => {
+    const id = String(l.kode || l.id || '');
+    const status = statusLaporan(l);
+    return `<article class="item admin-report" data-report-id="${esc(id)}" style="--i:${Math.min(i, 8)}">
+      <h4>${esc(l.kode || 'Laporan kehilangan')}</h4>
+      <dl class="admin-report-details">
+        <div><dt>Nama pelapor</dt><dd>${esc(l.pelapor || '-')}</dd></div>
+        <div><dt>Jenis barang</dt><dd>${esc(l.barang || '-')}</dd></div>
+        <div><dt>Lokasi</dt><dd>${esc(l.lokasi || '-')}</dd></div>
+        <div><dt>Tanggal dibuat</dt><dd>${formatTanggal(l.tanggalDibuat || l.waktu)}</dd></div>
+        <div><dt>NIM</dt><dd>${esc(l.nim || '-')}</dd></div>
+        <div><dt>Nomor WhatsApp</dt><dd>${esc(l.wa || '-')}</dd></div>
+        <div><dt>Deskripsi/ciri-ciri</dt><dd>${esc(l.ciri || '-')}</dd></div>
+      </dl>
+      ${status ? `<span class="tag ${status}">${status}</span>` : '<p class="status-invalid">Status laporan perlu ditetapkan ulang melalui tombol Perbarui Status.</p>'}
+      <button type="button" class="btn btn-perbarui-status" data-id="${esc(id)}" data-status-valid="${Boolean(status)}">Perbarui Status</button>
+      <div class="status-editor" data-status-editor="${esc(id)}" hidden>
+        <label for="status-${i}">Status laporan
+          <select id="status-${i}" data-status-select>${STATUS.map((s) => `<option value="${s}"${s === status ? ' selected' : ''}>${s}</option>`).join('')}</select>
+        </label>
+        <div class="status-actions">
+          <button type="button" class="btn btn-simpan-status" data-id="${esc(id)}">Simpan</button>
+          <button type="button" class="btn outline btn-batal-status" data-id="${esc(id)}">Batal</button>
+        </div>
+      </div>
+      <button type="button" class="btn bahaya" data-hapus="${esc(id)}">Hapus laporan</button>
+    </article>`;
+  }).join('');
 }
 document.addEventListener('change', (e) => {
   const t = e.target;
   if (!sesi()) return; // hanya admin yang boleh mengubah data
-  muat(); // ambil data terbaru dulu supaya laporan baru dari pengunjung tidak tertimpa
   if (t.dataset.parkir !== undefined) {
+    muat(); // ambil data terbaru dulu supaya laporan baru dari pengunjung tidak tertimpa
     const p = parkiran[t.dataset.parkir];
     p.isi = Math.max(0, Math.min(p.kap, Number(t.value) || 0));
     simpan(K_PARKIR, parkiran);
     t.value = p.isi;
   }
-  if (t.dataset.lap !== undefined) {
-    const l = laporan.find((x) => x.kode === t.dataset.lap);
-    if (l) { l.status = t.value; simpan(K_LAPORAN, laporan); gambarAdmin(); }
+});
+
+function kartuLaporan(id) {
+  return [...document.querySelectorAll('.admin-report')].find((item) => item.dataset.reportId === id);
+}
+document.addEventListener('click', (e) => {
+  const mulai = e.target.closest('.btn-perbarui-status');
+  if (mulai && sesi()) {
+    const card = kartuLaporan(mulai.dataset.id);
+    if (!card) return;
+    card.querySelector('[data-status-editor]').hidden = false;
+    mulai.hidden = true;
+    const select = card.querySelector('[data-status-select]');
+    if (mulai.dataset.statusValid !== 'true') select.selectedIndex = -1;
+    select.focus();
+    $('#adminFeedback').hidden = true;
+    return;
+  }
+  const batal = e.target.closest('.btn-batal-status');
+  if (batal && sesi()) {
+    const card = kartuLaporan(batal.dataset.id);
+    if (card) {
+      card.querySelector('[data-status-editor]').hidden = true;
+      card.querySelector('.btn-perbarui-status').hidden = false;
+    }
+    return;
+  }
+  const simpanStatus = e.target.closest('.btn-simpan-status');
+  if (!simpanStatus || !sesi()) return;
+  const card = kartuLaporan(simpanStatus.dataset.id);
+  const select = card?.querySelector('[data-status-select]');
+  if (!card || !select || !STATUS.includes(select.value)) {
+    setFeedbackAdmin('Pilih status laporan yang valid.', 'gagal');
+    return;
+  }
+  try {
+    muat();
+    const l = laporan.find((item) => String(item.kode || item.id || '') === simpanStatus.dataset.id);
+    if (!l) {
+      setFeedbackAdmin('Laporan tidak ditemukan. Muat ulang daftar lalu coba lagi.', 'gagal');
+      gambarAdmin();
+      return;
+    }
+    const statusSebelumnya = l.status;
+    const tanggalSebelumnya = l.tanggalDiperbarui;
+    l.status = select.value;
+    l.tanggalDiperbarui = new Date().toISOString();
+    try {
+      simpan(K_LAPORAN, laporan);
+    } catch (error) {
+      l.status = statusSebelumnya;
+      if (tanggalSebelumnya === undefined) delete l.tanggalDiperbarui;
+      else l.tanggalDiperbarui = tanggalSebelumnya;
+      throw error;
+    }
+    gambarAdmin();
+    setFeedbackAdmin('Status laporan berhasil diperbarui.', 'sukses');
+  } catch (error) {
+    console.error('Gagal memperbarui status laporan.', error);
+    setFeedbackAdmin('Status laporan gagal disimpan. Periksa penyimpanan browser lalu coba lagi.', 'gagal');
   }
 });
 

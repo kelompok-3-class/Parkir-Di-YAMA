@@ -36,7 +36,7 @@
   <h2>Lapor kehilangan</h2>
   <button class="pilihan naik" style="--i:0" data-ke="formLapor"><span><strong>Buat Laporan</strong><small>Laporkan barang hilang</small></span><span class="panah">&rsaquo;</span></button>
   <button class="pilihan naik" style="--i:1" data-ke="publik"><span><strong>Lihat Laporan</strong><small>Daftar laporan publik</small></span><span class="panah">&rsaquo;</span></button>
-  <button class="pilihan naik" style="--i:2" data-ke="status"><span><strong>Cek Status Laporan</strong><small>Masukkan kode laporan</small></span><span class="panah">&rsaquo;</span></button>
+  <button class="pilihan naik" style="--i:2" data-ke="status"><span><strong>Cek Status Laporan</strong><small>Masukkan token laporan</small></span><span class="panah">&rsaquo;</span></button>
   <button class="btn teks" data-ke="beranda" data-balik>Kembali ke Beranda</button>
 </section>
 
@@ -51,7 +51,6 @@
     <label>Lokasi terakhir *<input id="lokasi" required placeholder="Contoh: Basement P1"></label>
     <label>Nomor WhatsApp *<input id="wa" required inputmode="numeric" pattern="08[0-9]{8,12}" title="Awali dengan 08, lalu 8 sampai 12 angka" placeholder="08xxxxxxxxxx"></label>
     <label>Foto barang<input id="foto" type="file" accept="image/*"></label>
-    <p class="info">Laporan berlaku 7×24 jam sejak dikirim.</p>
     <button class="btn">Periksa Data</button>
   </form>
   <button class="btn teks" data-ke="menuLapor" data-balik>Kembali</button>
@@ -61,22 +60,19 @@
 <section id="periksa" class="layar" hidden>
   <h2>Periksa data</h2>
   <dl id="ringkasan" class="kartu"></dl>
-  <p class="info">Laporan berlaku 7×24 jam sejak dikirim.</p>
   <p id="galatKirim" class="galat" role="alert" hidden></p>
   <div class="dua"><button class="btn outline" data-ke="formLapor" data-balik>Ubah Data</button><button id="btnKirim" class="btn">Kirim</button></div>
 </section>
 
 <!-- Konfirmasi dan status laporan -->
 <section id="status" class="layar" hidden>
-  <h2>Status laporan</h2>
+  <h2>Cek Status Laporan</h2>
   <div id="bannerKirim"></div>
-  <form id="formCek" class="kartu">
-    <label>Kode laporan<input id="kodeCek" required placeholder="LHG-001"></label>
-    <button class="btn">Cek Status</button>
+  <form id="formCekToken" class="kartu token-form">
+    <label for="inputToken">Token laporan<input id="inputToken" type="text" required autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="PKR-8A3F2C"></label>
+    <button id="btnCekToken" class="btn" type="submit">Cek Status</button>
   </form>
-  <div id="hasilStatus"></div>
-  <h3>Laporan saya</h3>
-  <div id="daftarSaya"></div>
+  <div id="hasilToken" aria-live="polite"></div>
   <button class="btn teks" data-ke="beranda" data-balik>Kembali ke Beranda</button>
 </section>
 
