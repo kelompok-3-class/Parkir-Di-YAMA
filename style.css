@@ -59,6 +59,7 @@ input:focus-visible,select:focus-visible,button:focus-visible{outline:3px solid 
 /* Daftar laporan */
 .item{background:#fff;border:1px solid #D0D7E2;border-radius:10px;padding:14px;margin-bottom:12px;display:flex;flex-direction:column;gap:6px}
 .tag{align-self:flex-start;padding:2px 10px;border-radius:99px;font-size:15px;font-weight:600;background:#E3E8F0}
+.tag.Menunggu{background:#EAF0FB;color:#0A3D91}
 .tag.Diproses{background:#FFF4CC;color:#7A5B00}.tag.Ditemukan{background:#DDF5E6;color:#0B6B38}.tag.Kedaluwarsa{background:#FDE1E1;color:#A3191E}
 .filter{display:flex;gap:8px;flex-wrap:wrap}
 .filter button{font:600 16px Barlow,sans-serif;padding:8px 14px;border:2px solid #0A3D91;background:#fff;color:#0A3D91;border-radius:99px;cursor:pointer}
@@ -68,6 +69,15 @@ dl{margin:0}dt{font-size:15px;color:#52607A}dd{margin:0 0 10px;font-weight:600}
 
 /* Status laporan */
 .banner{display:flex;gap:14px;align-items:center;background:#DDF5E6;color:#0B6B38;border-radius:10px;padding:14px 16px}
+.token-dialog{width:min(520px,calc(100% - 32px));max-height:calc(100vh - 32px);padding:0;border:0;border-radius:12px;color:#101828;overflow-y:auto;box-shadow:0 20px 50px rgba(16,24,40,.28)}
+.token-dialog::backdrop{background:rgba(16,24,40,.62)}
+.token-dialog-content{display:flex;flex-direction:column;gap:12px;padding:24px}
+.token-dialog h2{margin:0}
+.token-dialog label{font-weight:600}
+.token-dialog .token-value{font:700 24px/1.2 'Barlow Semi Condensed',sans-serif;letter-spacing:.08em;text-align:center;color:#0A3D91}
+.token-warning{margin:0;background:#FFF4CC;color:#7A5B00;border-radius:8px;padding:12px 14px}
+.token-copy-feedback{min-height:1.45em;margin:0;color:#0B6B38;font-weight:600}
+.token-actions{display:flex;flex-direction:column;gap:10px}
 .cek{width:40px;height:40px;flex:none;background:#12A150;color:#fff;border-radius:50%;padding:8px;animation:muncul .4s cubic-bezier(.3,1.6,.5,1) backwards}
 .cek path{stroke-dasharray:1;stroke-dashoffset:1;animation:gambar .5s .25s ease-out forwards}
 ol.langkah{list-style:none;padding:0;margin:0;display:flex;flex-direction:column;gap:8px}

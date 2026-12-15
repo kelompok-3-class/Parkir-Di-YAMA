@@ -33,6 +33,31 @@ document.addEventListener('click', (e) => {
 $('#btnMasuk').addEventListener('click', () => { sessionStorage.setItem('sp_masuk_p', '1'); tampil('beranda'); });
 $('#btnHeader').addEventListener('click', () => { sessionStorage.removeItem('sp_masuk_p'); tampil('masuk', 'mundur'); });
 
+const TOKEN_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
+const normalisasiToken = (token) => String(token).replace(/[\s-]/g, '').toUpperCase();
+function tokenBaru() {
+  if (!globalThis.crypto || typeof globalThis.crypto.getRandomValues !== 'function') {
+    throw new Error('Browser ini tidak mendukung pembuatan token aman.');
+  }
+  const tersimpan = new Set(laporan.map((l) => normalisasiToken(l.token || '')));
+  const batasByte = Math.floor(256 / TOKEN_ALPHABET.length) * TOKEN_ALPHABET.length;
+  for (let percobaan = 0; percobaan < 20; percobaan++) {
+    let isi = '';
+    while (isi.length < 6) {
+      const bytes = new Uint8Array(16);
+      globalThis.crypto.getRandomValues(bytes);
+      for (const byte of bytes) {
+        if (byte >= batasByte) continue;
+        isi += TOKEN_ALPHABET[byte % TOKEN_ALPHABET.length];
+        if (isi.length === 6) break;
+      }
+    }
+    const token = 'PKR-' + isi;
+    if (!tersimpan.has(normalisasiToken(token))) return token;
+  }
+  throw new Error('Token unik tidak dapat dibuat. Silakan coba lagi.');
+}
+
 // ----- Beranda: status parkiran -----
 function gambarParkir() {
   $('#daftarParkir').innerHTML = parkiran.map((p, i) => {
@@ -56,13 +81,64 @@ $('#formBuat').addEventListener('submit', (e) => {
 });
 $('#btnKirim').addEventListener('click', () => {
   if (!draf) return tampil('formLapor', 'mundur');
-  muat(); // ambil data terbaru supaya kode laporan tidak bentrok
-  const kode = kodeBaru();
-  laporan.push({ ...draf, kode, status: 'Diterima', waktu: Date.now(), pemilik: idTamu });
-  simpan(K_LAPORAN, laporan);
+  const galat = $('#galatKirim');
+  galat.hidden = true;
+  galat.textContent = '';
+  try {
+    muat();
+  } catch (error) {
+    console.error('Gagal memuat data laporan.', error);
+    galat.textContent = 'Data laporan tidak dapat dimuat. Silakan coba lagi.';
+    galat.hidden = false;
+    return;
+  }
+  let token;
+  try {
+    token = tokenBaru();
+  } catch (error) {
+    console.error('Gagal membuat token laporan.', error);
+    galat.textContent = error.message;
+    galat.hidden = false;
+    return;
+  }
+  let kode;
+  let laporanBaru;
+  try {
+    kode = kodeBaru();
+    laporanBaru = { ...draf, kode, token, status: 'Menunggu', waktu: Date.now(), pemilik: idTamu };
+    simpan(K_LAPORAN, [...laporan, laporanBaru]);
+  } catch (error) {
+    console.error('Gagal menyimpan laporan.', error);
+    galat.textContent = 'Laporan tidak dapat disimpan. Periksa penyimpanan browser lalu coba lagi.';
+    galat.hidden = false;
+    return;
+  }
+  laporan.push(laporanBaru);
   draf = null;
   $('#formBuat').reset();
+  $('#tokenValue').value = token;
+  $('#tokenCopyFeedback').textContent = '';
   tampil('status', 'maju', { kode, baru: true });
+  $('#tokenModal').showModal();
+});
+$('#btnSalinToken').addEventListener('click', async () => {
+  const field = $('#tokenValue');
+  const feedback = $('#tokenCopyFeedback');
+  try {
+    await navigator.clipboard.writeText(field.value);
+    feedback.textContent = 'Token berhasil disalin.';
+  } catch {
+    field.focus();
+    field.select();
+    field.setSelectionRange(0, field.value.length);
+    feedback.textContent = 'Penyalinan otomatis gagal. Pilih token yang ditampilkan lalu salin secara manual.';
+  }
+});
+$('#btnTutupToken').addEventListener('click', () => $('#tokenModal').close());
+$('#tokenModal').addEventListener('close', () => {
+  $('#tokenValue').value = '';
+  $('#tokenCopyFeedback').textContent = '';
+  $('#kodeCek').focus();
 });
 const centang = '<svg class="cek" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12.5l4.5 4.5L19 7" pathLength="1" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 function gambarSaya() {
@@ -73,7 +149,7 @@ function gambarSaya() {
 }
 function siapkanStatus(opsi) {
   $('#bannerKirim').innerHTML = opsi.baru
-    ? `<div class="banner">${centang}<div><strong>Laporan terkirim</strong><br>Berlaku 7×24 jam sejak dikirim. Simpan kode laporanmu.</div></div>` : '';
+    ? `<div class="banner">${centang}<div><strong>Laporan terkirim</strong><br>Token laporan ditampilkan satu kali pada konfirmasi.</div></div>` : '';
   $('#kodeCek').value = opsi.kode || '';
   $('#hasilStatus').innerHTML = '';
   gambarSaya();
@@ -90,10 +166,11 @@ function cekStatus() {
       <button class="btn outline" data-ke="formLapor">Buat Laporan Baru</button></div>`;
     return;
   }
-  const i = ef === 'Diterima' ? 0 : ef === 'Diproses' ? 1 : 2;
-  const sisa = i < 2 ? `<p class="info">${teksSisa(l)}</p>` : '';
+  const langkah = l.status === 'Menunggu' ? ['Menunggu', 'Diproses', 'Ditemukan'] : LANGKAH;
+  const i = l.status === 'Menunggu' ? 0 : ef === 'Diterima' ? 0 : ef === 'Diproses' ? 1 : 2;
+  const sisa = l.status !== 'Menunggu' && i < 2 ? `<p class="info">${teksSisa(l)}</p>` : '';
   $('#hasilStatus').innerHTML = `<div class="kartu"><strong>${esc(l.kode)}: ${esc(l.barang)}</strong>
-    <ol class="langkah">${LANGKAH.map((t, n) => `<li class="${n < i ? 'selesai' : n === i ? 'aktif' : ''}">${t}</li>`).join('')}</ol>${sisa}</div>`;
+    <ol class="langkah">${langkah.map((t, n) => `<li class="${n < i ? 'selesai' : n === i ? 'aktif' : ''}">${t}</li>`).join('')}</ol>${sisa}</div>`;
 }
 $('#formCek').addEventListener('submit', (e) => { e.preventDefault(); cekStatus(); });
 document.addEventListener('click', (e) => {

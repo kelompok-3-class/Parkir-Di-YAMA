@@ -62,6 +62,7 @@
   <h2>Periksa data</h2>
   <dl id="ringkasan" class="kartu"></dl>
   <p class="info">Laporan berlaku 7×24 jam sejak dikirim.</p>
+  <p id="galatKirim" class="galat" role="alert" hidden></p>
   <div class="dua"><button class="btn outline" data-ke="formLapor" data-balik>Ubah Data</button><button id="btnKirim" class="btn">Kirim</button></div>
 </section>
 
@@ -89,6 +90,19 @@
 </section>
 
 </main>
+<dialog id="tokenModal" class="token-dialog" aria-labelledby="tokenDialogTitle">
+  <div class="token-dialog-content">
+    <h2 id="tokenDialogTitle">Laporan berhasil dikirim</h2>
+    <label for="tokenValue">Token laporan</label>
+    <input id="tokenValue" class="token-value" type="text" readonly autocomplete="off" spellcheck="false">
+    <p class="token-warning">Simpan dan salin token ini baik-baik. Token ini adalah satu-satunya cara untuk mengecek status laporan Anda. Token tidak dapat dipulihkan jika hilang.</p>
+    <p id="tokenCopyFeedback" class="token-copy-feedback" role="status" aria-live="polite"></p>
+    <div class="token-actions">
+      <button id="btnSalinToken" class="btn outline" type="button">Salin Token</button>
+      <button id="btnTutupToken" class="btn" type="button">Saya sudah menyimpan token</button>
+    </div>
+  </div>
+</dialog>
 <script src="data.js"></script>
 <script src="app.js"></script>
 </body>

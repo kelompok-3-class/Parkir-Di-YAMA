@@ -1,6 +1,6 @@
 // ===== Halaman admin (admin.html): login, dashboard, kelola parkiran dan laporan =====
 const ADMIN = { user: 'admin', pass: 'admin123' }; // hanya untuk prototipe, bukan keamanan sungguhan
-const STATUS = ['Diterima', 'Diproses', 'Ditemukan', 'Selesai'];
+const STATUS = ['Menunggu', 'Diterima', 'Diproses', 'Ditemukan', 'Selesai'];
 
 const sesi = () => { try { return JSON.parse(sessionStorage.getItem('sp_sesi_a')); } catch { return null; } };
 const boleh = (id) => id === 'loginAdmin' || !!sesi();
@@ -33,9 +33,9 @@ $('#formLogin').addEventListener('submit', (e) => {
 });
 
 function gambarDash() {
-  const aktif = (l) => ['Diterima', 'Diproses'].includes(statusEf(l));
+  const aktif = (l) => ['Menunggu', 'Diterima', 'Diproses'].includes(statusEf(l));
   const n = {
-    baru: laporan.filter((l) => statusEf(l) === 'Diterima').length,
+    baru: laporan.filter((l) => ['Menunggu', 'Diterima'].includes(statusEf(l))).length,
     proses: laporan.filter((l) => statusEf(l) === 'Diproses').length,
     temu: laporan.filter((l) => ['Ditemukan', 'Selesai'].includes(statusEf(l))).length,
     habis: laporan.filter((l) => aktif(l) && sisaMs(l) < 24 * JAM).length,
@@ -53,7 +53,7 @@ function gambarAdmin() {
   $('#adminLaporan').innerHTML = laporan.map((l, i) => `<div class="item"><strong>${esc(l.kode)} ${esc(l.barang)}</strong>
     <span>Pelapor: ${esc(l.pelapor || '-')}${l.nim ? ', NIM ' + esc(l.nim) : ''}</span>
     ${l.ciri ? `<span>Ciri-ciri: ${esc(l.ciri)}</span>` : ''}
-    <span>${esc(l.lokasi)}, WhatsApp ${esc(l.wa)}</span><span>${['Diterima', 'Diproses'].includes(l.status) ? teksSisa(l) : 'Selesai ditangani'}</span>
+    <span>${esc(l.lokasi)}, WhatsApp ${esc(l.wa)}</span><span>${l.status === 'Menunggu' ? 'Menunggu tindak lanjut' : ['Diterima', 'Diproses'].includes(l.status) ? teksSisa(l) : 'Selesai ditangani'}</span>
     <select data-lap="${esc(l.kode)}" aria-label="Status ${esc(l.kode)}">${STATUS.map((s) => `<option${s === l.status ? ' selected' : ''}>${s}</option>`).join('')}</select>
     <button class="btn bahaya" data-hapus="${esc(l.kode)}">Hapus laporan</button></div>`).reverse().join('');
 }
