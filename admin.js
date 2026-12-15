@@ -3,6 +3,7 @@ const STATUS = ['Menunggu', 'Diproses', 'Ditemukan'];
 const supabaseClient = window.supabaseClient;
 let sessionAdmin = null;
 let laporanAdmin = [];
+let pesanAdmin = [];
 
 const boleh = (id) => id === 'loginAdmin' || Boolean(sessionAdmin);
 
@@ -14,7 +15,9 @@ function setDashboardFeedback(message, jenis = 'gagal') {
 }
 function setFeedbackAdmin(message, jenis = 'gagal') {
   const activeScreen = document.querySelector('.layar:not([hidden])')?.id;
-  const feedback = activeScreen === 'panelAdmin' ? $('#adminFeedback') : $('#dashboardFeedback');
+  const feedbackId = activeScreen === 'panelAdmin' ? 'adminFeedback'
+    : activeScreen === 'pesanAdmin' ? 'pesanFeedback' : 'dashboardFeedback';
+  const feedback = $('#' + feedbackId);
   feedback.textContent = message;
   feedback.className = `admin-feedback ${jenis}`;
   feedback.hidden = !message;
@@ -35,6 +38,12 @@ function tampil(id, arah = 'maju') {
     gambarParkirAdmin();
     $('#adminLaporan').innerHTML = '<p>Memuat laporan...</p>';
     void muatLaporanAdmin();
+  }
+  if (id === 'pesanAdmin') {
+    $('#pesanFeedback').hidden = true;
+    $('#pesanFeedback').textContent = '';
+    $('#daftarPesanAdmin').innerHTML = '<p>Memuat pesan...</p>';
+    void muatPesanAdmin();
   }
   scrollTo(0, 0);
 }
@@ -206,6 +215,61 @@ async function muatLaporanAdmin() {
   }
 }
 
+function gambarPesanAdmin() {
+  const daftar = $('#daftarPesanAdmin');
+  if (!pesanAdmin.length) {
+    daftar.innerHTML = '<p>Belum ada pesan masuk.</p>';
+    return;
+  }
+  daftar.innerHTML = pesanAdmin.map((pesan, i) => {
+    const id = String(pesan.id);
+    const sudahDibalas = pesan.status === 'Sudah Dibalas';
+    const statusValid = sudahDibalas || pesan.status === 'Belum Dibalas';
+    const status = statusValid ? pesan.status : 'Status tidak diketahui';
+    const balasan = pesan.balasan
+      ? `<div class="pesan-balasan"><strong>Balasan admin</strong><p>${esc(pesan.balasan)}</p>
+          <small>${pesan.tanggal_dibalas ? formatTanggal(pesan.tanggal_dibalas) : 'Tanggal balasan tidak tersedia'}</small></div>`
+      : '';
+    return `<article class="item admin-message" data-message-id="${esc(id)}" style="--i:${Math.min(i, 8)}">
+      <h3>${esc(pesan.nama_pengirim || 'Nama tidak tersedia')}</h3>
+      <dl class="admin-message-details">
+        <div><dt>Kontak</dt><dd>${esc(pesan.kontak || 'Tidak dicantumkan')}</dd></div>
+        <div><dt>Tanggal dibuat</dt><dd>${formatTanggal(pesan.tanggal_dibuat)}</dd></div>
+      </dl>
+      <p class="pesan-isi">${esc(pesan.pesan || '')}</p>
+      <span class="tag-pesan ${sudahDibalas ? 'sudah-dibalas' : 'belum-dibalas'}">${esc(status)}</span>
+      ${balasan}
+      <button type="button" class="btn outline btn-balas-pesan" data-id="${esc(id)}">${pesan.balasan ? 'Edit Balasan' : 'Balas'}</button>
+      <div class="pesan-editor" data-pesan-editor="${esc(id)}" hidden>
+        <label for="balasan-${esc(id)}">Balasan
+          <textarea id="balasan-${esc(id)}" data-balasan-input maxlength="2000" rows="4">${esc(pesan.balasan || '')}</textarea>
+        </label>
+        <div class="status-actions">
+          <button type="button" class="btn btn-simpan-balasan" data-id="${esc(id)}">Simpan Balasan</button>
+          <button type="button" class="btn outline btn-batal-balasan" data-id="${esc(id)}">Batal</button>
+        </div>
+      </div>
+    </article>`;
+  }).join('');
+}
+
+async function muatPesanAdmin() {
+  if (!sessionAdmin || !supabaseClient) return false;
+  try {
+    const { data, error } = await supabaseClient.from('pesan_admin').select('*')
+      .order('tanggal_dibuat', { ascending: false });
+    if (error) throw error;
+    pesanAdmin = data || [];
+    gambarPesanAdmin();
+    return true;
+  } catch (error) {
+    console.error('Gagal memuat pesan admin dari Supabase.', error);
+    $('#daftarPesanAdmin').innerHTML = '<p class="galat">Pesan masuk gagal dimuat. Periksa koneksi lalu coba lagi.</p>';
+    setFeedbackAdmin('Pesan masuk gagal dimuat. Periksa koneksi lalu coba lagi.');
+    return false;
+  }
+}
+
 document.addEventListener('change', (e) => {
   const input = e.target;
   if (!sessionAdmin || input.dataset.parkir === undefined) return;
@@ -219,7 +283,67 @@ document.addEventListener('change', (e) => {
 function kartuLaporan(id) {
   return [...document.querySelectorAll('.admin-report')].find((item) => item.dataset.reportId === id);
 }
+function kartuPesan(id) {
+  return [...document.querySelectorAll('.admin-message')].find((item) => item.dataset.messageId === id);
+}
 document.addEventListener('click', async (e) => {
+  const balas = e.target.closest('.btn-balas-pesan');
+  if (balas && sessionAdmin) {
+    const card = kartuPesan(balas.dataset.id);
+    if (!card) return;
+    const editor = card.querySelector('[data-pesan-editor]');
+    const textarea = card.querySelector('[data-balasan-input]');
+    const pesan = pesanAdmin.find((item) => String(item.id) === balas.dataset.id);
+    textarea.value = pesan?.balasan || '';
+    editor.hidden = false;
+    textarea.focus();
+    return;
+  }
+  const batalBalasan = e.target.closest('.btn-batal-balasan');
+  if (batalBalasan && sessionAdmin) {
+    const card = kartuPesan(batalBalasan.dataset.id);
+    const editor = card?.querySelector('[data-pesan-editor]');
+    const textarea = card?.querySelector('[data-balasan-input]');
+    const pesan = pesanAdmin.find((item) => String(item.id) === batalBalasan.dataset.id);
+    if (editor && textarea) {
+      textarea.value = pesan?.balasan || '';
+      editor.hidden = true;
+    }
+    return;
+  }
+  const simpanBalasan = e.target.closest('.btn-simpan-balasan');
+  if (simpanBalasan && sessionAdmin) {
+    const card = kartuPesan(simpanBalasan.dataset.id);
+    const textarea = card?.querySelector('[data-balasan-input]');
+    const balasan = textarea?.value.trim();
+    if (!balasan) {
+      setFeedbackAdmin('Isi balasan terlebih dahulu.');
+      return;
+    }
+    simpanBalasan.disabled = true;
+    try {
+      const { data, error } = await supabaseClient.from('pesan_admin')
+        .update({
+          balasan,
+          status: 'Sudah Dibalas',
+          tanggal_dibalas: new Date().toISOString(),
+        })
+        .eq('id', simpanBalasan.dataset.id).select('id').maybeSingle();
+      if (error) throw error;
+      if (!data) throw new Error('Tidak ada pesan yang diperbarui.');
+    } catch (error) {
+      console.error('Gagal menyimpan balasan admin di Supabase.', error);
+      setFeedbackAdmin('Balasan gagal disimpan. Periksa koneksi lalu coba lagi.');
+      simpanBalasan.disabled = false;
+      return;
+    }
+    const dimuat = await muatPesanAdmin();
+    setFeedbackAdmin(dimuat
+      ? 'Balasan berhasil disimpan.'
+      : 'Balasan tersimpan, tetapi daftar pesan gagal dimuat. Muat ulang halaman.',
+    dimuat ? 'sukses' : 'gagal');
+    return;
+  }
   const mulai = e.target.closest('.btn-perbarui-status');
   if (mulai && sessionAdmin) {
     const card = kartuLaporan(mulai.dataset.id);
