@@ -70,6 +70,59 @@ function gambarParkir() {
   }).join('');
 }
 
+let timerTutupHubungi;
+const modalHubungiAdmin = $('#modalHubungiAdmin');
+$('#btnHubungiAdmin').addEventListener('click', () => {
+  $('#formHubungiAdmin').reset();
+  $('#hubFeedback').textContent = '';
+  $('#hubFeedback').className = 'hubungi-feedback';
+  modalHubungiAdmin.showModal();
+  $('#hubNama').focus();
+});
+$('#btnTutupHubungi').addEventListener('click', () => modalHubungiAdmin.close());
+modalHubungiAdmin.addEventListener('close', () => clearTimeout(timerTutupHubungi));
+$('#formHubungiAdmin').addEventListener('submit', async (e) => {
+  e.preventDefault();
+  const nama = $('#hubNama').value.trim();
+  const kontak = $('#hubKontak').value.trim();
+  const pesan = $('#hubPesan').value.trim();
+  const feedback = $('#hubFeedback');
+  const button = $('#btnKirimHubungi');
+  if (!nama || !pesan) {
+    feedback.textContent = 'Nama dan pesan wajib diisi.';
+    feedback.className = 'hubungi-feedback gagal';
+    return;
+  }
+  if (!supabaseClient) {
+    feedback.textContent = 'Pesan belum dapat dikirim. Periksa koneksi lalu coba lagi.';
+    feedback.className = 'hubungi-feedback gagal';
+    return;
+  }
+  button.disabled = true;
+  try {
+    const { error } = await supabaseClient.from('pesan_admin').insert({
+      nama_pengirim: nama,
+      kontak: kontak || null,
+      pesan,
+      status: 'Belum Dibalas',
+    });
+    if (error) throw error;
+    $('#formHubungiAdmin').reset();
+    feedback.textContent = 'Pesan terkirim. Admin akan membalas secepatnya.';
+    feedback.className = 'hubungi-feedback sukses';
+    clearTimeout(timerTutupHubungi);
+    timerTutupHubungi = setTimeout(() => {
+      if (modalHubungiAdmin.open) modalHubungiAdmin.close();
+    }, 3000);
+  } catch (error) {
+    console.error('Gagal mengirim pesan ke admin.', error);
+    feedback.textContent = 'Pesan gagal dikirim. Periksa koneksi lalu coba lagi.';
+    feedback.className = 'hubungi-feedback gagal';
+  } finally {
+    button.disabled = false;
+  }
+});
+
 // ----- Buat laporan, periksa data, status laporan -----
 $('#formBuat').addEventListener('submit', (e) => {
   e.preventDefault();

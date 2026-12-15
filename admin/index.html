@@ -34,7 +34,16 @@
   <div id="ringkas" class="ringkas"></div>
   <p id="infoParkir" class="kartu baris-info"></p>
   <button class="btn" data-ke="panelAdmin">Kelola Data</button>
+  <button class="btn outline" data-ke="pesanAdmin">Pesan Masuk</button>
   <button id="btnKeluar" class="btn outline">Logout</button>
+</section>
+
+<!-- Pesan dari pengunjung -->
+<section id="pesanAdmin" class="layar" hidden>
+  <h2>Pesan Masuk</h2>
+  <p id="pesanFeedback" class="admin-feedback" role="status" aria-live="polite" hidden></p>
+  <div id="daftarPesanAdmin"></div>
+  <button class="btn outline" data-ke="dashAdmin" data-balik>Kembali ke Dashboard</button>
 </section>
 
 <!-- Kelola data -->

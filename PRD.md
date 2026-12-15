@@ -166,6 +166,21 @@ Contoh struktur logis satu laporan (bukan kode implementasi):
 
 Pada prototipe, laporan disimpan di key `sp_laporan` dan data parkir di `sp_parkiran`. `data.js` menyediakan nilai default area parkir P1-P4; nilai tersebut bukan sumber penyimpanan perubahan pengguna. Pada M2, API dan database menjadi sumber data bersama. Token yang dikirim ke backend sebaiknya tidak disimpan sebagai teks biasa jika rancangan autentikasi memungkinkan.
 
+### Pesan Admin
+
+| Field | Tipe/aturan | Akses dan catatan |
+|---|---|---|
+| `id` | Bigint identity, primary key | ID internal pesan |
+| `nama_pengirim` | Text, wajib | Nama pengunjung |
+| `kontak` | Text, opsional | Kontak WhatsApp atau email |
+| `pesan` | Text, wajib | Isi pesan pengunjung |
+| `balasan` | Text, opsional | Diisi admin saat membalas |
+| `status` | Text, default `Belum Dibalas` | Nilai: `Belum Dibalas` atau `Sudah Dibalas` |
+| `tanggal_dibuat` | Timestamptz, default `now()` | Waktu pesan dikirim |
+| `tanggal_dibalas` | Timestamptz, opsional | Diisi saat admin menyimpan balasan |
+
+Kebijakan RLS tabel `pesan_admin`: peran `anon` hanya boleh `INSERT`; peran `authenticated` (admin) boleh `SELECT` dan `UPDATE`. Peran `anon` tidak boleh `SELECT`, `UPDATE`, atau `DELETE`. Tabel dan kebijakan dikonfigurasi di Supabase, bukan dibuat dari JavaScript.
+
 ## 9. Rancangan UI/UX Singkat
 
 - **Konfirmasi token:** tampilkan token `PKR-XXXXXX` dengan kontras tinggi tepat satu kali, peringatan persis seperti Bagian 5.1, dan tombol **Salin Token**. Jika penyalinan gagal, tampilkan token yang dapat dipilih manual.
