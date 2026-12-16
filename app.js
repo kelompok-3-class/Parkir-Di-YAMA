@@ -109,7 +109,7 @@ function tokenChatAcak() {
   }
   return 'CHT-' + isi;
 }
-async function kirimPesanDenganToken(payload) {
+async function kirimPesanDenganToken({ nama_pengirim, kontak, pesan }) {
   for (let percobaan = 0; percobaan < 20; percobaan++) {
     const token_pesan = tokenChatAcak();
     const { data: pesanSebelumnya, error: errorCek } = await supabaseClient
@@ -120,8 +120,10 @@ async function kirimPesanDenganToken(payload) {
     if (tokenSudahDipakai) continue;
 
     const { error } = await supabaseClient.from('pesan_admin').insert({
-      ...payload,
       token_pesan,
+      nama_pengirim,
+      kontak,
+      pesan,
       status: 'Belum Dibalas',
     });
     if (!error) return token_pesan;
@@ -212,6 +214,10 @@ $('#formCekTokenChat').addEventListener('submit', async (e) => {
   e.preventDefault();
   const token = tokenChatDatabase($('#inputTokenChat').value);
   const hasil = $('#hasilTokenChat');
+  if (!$('#inputTokenChat').value.trim()) {
+    hasil.innerHTML = '<p class="galat" role="alert">Masukkan token terlebih dahulu.</p>';
+    return;
+  }
   if (!token) {
     hasil.innerHTML = '<p class="galat" role="alert">Token tidak ditemukan. Periksa kembali token Anda.</p>';
     return;
