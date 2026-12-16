@@ -33,6 +33,16 @@
     <div><strong>Butuh bantuan?</strong><p>Kirim pertanyaan atau pesan kepada admin.</p></div>
     <button id="btnHubungiAdmin" class="btn outline" type="button">Hubungi Admin</button>
   </aside>
+  <section class="kartu cek-balasan-chat" aria-labelledby="cekBalasanChatTitle">
+    <h3 id="cekBalasanChatTitle">Cek Balasan Admin</h3>
+    <form id="formCekTokenChat" class="token-form">
+      <label for="inputTokenChat">Token pesan
+        <input id="inputTokenChat" type="text" autocomplete="off" autocapitalize="characters" spellcheck="false" placeholder="CHT-8A3F2C">
+      </label>
+      <button id="btnCekTokenChat" class="btn" type="submit">Cek Balasan</button>
+    </form>
+    <div id="hasilTokenChat" aria-live="polite"></div>
+  </section>
 </section>
 
 <!-- Menu lapor -->
@@ -93,14 +103,26 @@
 <dialog id="modalHubungiAdmin" class="hubungi-dialog" aria-labelledby="hubungiTitle">
   <form id="formHubungiAdmin" class="hubungi-form">
     <h2 id="hubungiTitle">Hubungi Admin</h2>
-    <label for="hubNama">Nama<input id="hubNama" required maxlength="120" autocomplete="name"></label>
-    <label for="hubKontak">Kontak / WhatsApp / Email (opsional)<input id="hubKontak" maxlength="160" autocomplete="email"></label>
-    <label for="hubPesan">Pesan<textarea id="hubPesan" required maxlength="2000" rows="5"></textarea></label>
+    <div id="hubDataFields">
+      <label for="hubNama">Nama<input id="hubNama" required maxlength="120" autocomplete="name"></label>
+      <label for="hubKontak">Kontak / WhatsApp / Email (opsional)<input id="hubKontak" maxlength="160" autocomplete="email"></label>
+      <label for="hubPesan">Pesan<textarea id="hubPesan" required maxlength="2000" rows="5"></textarea></label>
+    </div>
     <p id="hubFeedback" class="hubungi-feedback" role="status" aria-live="polite"></p>
-    <div class="dua">
+    <div id="hubFormActions" class="dua">
       <button id="btnKirimHubungi" class="btn" type="submit">Kirim</button>
       <button id="btnTutupHubungi" class="btn outline" type="button">Tutup</button>
     </div>
+    <section id="hubTokenHasil" class="hub-token-result" aria-live="polite" hidden>
+      <label for="hubTokenValue">Token pesan</label>
+      <input id="hubTokenValue" class="token-value" type="text" readonly autocomplete="off" spellcheck="false">
+      <p class="token-warning">Simpan token ini untuk mengecek balasan admin. Token tidak dapat dipulihkan jika hilang.</p>
+      <p id="hubTokenCopyFeedback" class="token-copy-feedback" role="status" aria-live="polite"></p>
+      <div class="token-actions">
+        <button id="btnSalinTokenChat" class="btn outline" type="button">Salin Token</button>
+        <button id="btnTutupHubungiSelesai" class="btn" type="button">Selesai</button>
+      </div>
+    </section>
   </form>
 </dialog>
 <dialog id="tokenModal" class="token-dialog" aria-labelledby="tokenDialogTitle">

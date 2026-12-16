@@ -235,6 +235,7 @@ function gambarPesanAdmin() {
       <dl class="admin-message-details">
         <div><dt>Kontak</dt><dd>${esc(pesan.kontak || 'Tidak dicantumkan')}</dd></div>
         <div><dt>Tanggal dibuat</dt><dd>${formatTanggal(pesan.tanggal_dibuat)}</dd></div>
+        ${pesan.token_pesan ? `<div class="admin-message-token"><dt>Token pengunjung</dt><dd>${esc(pesan.token_pesan)}</dd></div>` : ''}
       </dl>
       <p class="pesan-isi">${esc(pesan.pesan || '')}</p>
       <span class="tag-pesan ${sudahDibalas ? 'sudah-dibalas' : 'belum-dibalas'}">${esc(status)}</span>

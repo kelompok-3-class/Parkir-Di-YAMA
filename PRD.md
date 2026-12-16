@@ -178,8 +178,11 @@ Pada prototipe, laporan disimpan di key `sp_laporan` dan data parkir di `sp_park
 | `status` | Text, default `Belum Dibalas` | Nilai: `Belum Dibalas` atau `Sudah Dibalas` |
 | `tanggal_dibuat` | Timestamptz, default `now()` | Waktu pesan dikirim |
 | `tanggal_dibalas` | Timestamptz, opsional | Diisi saat admin menyimpan balasan |
+| `token_pesan` | Text, unique, format `CHT-XXXXXX` | Token unik untuk pemilik pesan; enam karakter uppercase tanpa `0/O/1/I/L` |
 
-Kebijakan RLS tabel `pesan_admin`: peran `anon` hanya boleh `INSERT`; peran `authenticated` (admin) boleh `SELECT` dan `UPDATE`. Peran `anon` tidak boleh `SELECT`, `UPDATE`, atau `DELETE`. Tabel dan kebijakan dikonfigurasi di Supabase, bukan dibuat dari JavaScript.
+Kebijakan RLS tabel `pesan_admin`: peran `anon` hanya boleh `INSERT`; peran `authenticated` (admin) boleh `SELECT` dan `UPDATE`. Peran `anon` tidak boleh `SELECT`, `UPDATE`, atau `DELETE`. `token_pesan` memiliki constraint unique. Sebelum insert, aplikasi memeriksa kandidat melalui RPC aman `cek_pesan_admin`, bukan membaca tabel secara langsung. Jika token sudah digunakan, aplikasi membuat kandidat baru; constraint unique tetap menjadi perlindungan terhadap benturan konkuren dan insert dicoba ulang pada konflik.
+
+Pemeriksaan balasan publik menggunakan RPC `cek_pesan_admin(p_token text)` yang dikonfigurasi di Supabase sebagai `SECURITY DEFINER` dengan `search_path` tetap ke skema tepercaya. Fungsi menormalisasi token dengan mengabaikan kapitalisasi, spasi, dan tanda hubung, lalu hanya mengembalikan `nama_pengirim`, `pesan`, `balasan`, `status`, `tanggal_dibuat`, dan `tanggal_dibalas` untuk token yang cocok. Fungsi tidak mengembalikan `kontak` atau informasi kontak lain; hak `EXECUTE` untuk `PUBLIC` dicabut dan diberikan kepada `anon`. Kebijakan RLS dan RPC dibuat di Supabase, bukan dijalankan dari JavaScript.
 
 ## 9. Rancangan UI/UX Singkat
 
