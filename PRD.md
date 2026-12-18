@@ -64,7 +64,7 @@ Informasi kapasitas parkir dan tindak lanjut barang hilang sering tersebar atau 
 ### Out-of-Scope untuk versi ini
 
 - Akun atau profil pengunjung.
-- Pelacakan GPS, pesan/notifikasi otomatis, analitik individu, pembayaran, dan reservasi parkir.
+- Pelacakan GPS, analitik individu, pembayaran, dan reservasi parkir.
 - Penyimpanan isi foto secara permanen. Prototipe saat ini hanya mencatat nama file foto yang dipilih.
 - Sinkronisasi lintas perangkat sebelum backend M2 tersedia.
 
@@ -113,7 +113,7 @@ Informasi kapasitas parkir dan tindak lanjut barang hilang sering tersebar atau 
 | F-08 | Must | NIM dan nomor WhatsApp hanya dapat dilihat admin. Keduanya tidak boleh muncul pada daftar publik maupun hasil token pengunjung. |
 | F-09 | Must | Versi ini menggunakan `localStorage` sebagai penyimpanan demo satu perangkat. `data.js` hanya menyediakan data default, bukan penyimpanan perubahan pengguna. Penggunaan lintas perangkat memerlukan API dan database bersama pada M2. |
 | F-10 | Should | Sistem menampilkan waktu terakhir data kapasitas parkir diperbarui agar pengguna dapat menilai kesegaran informasinya. |
-| F-11 | Won't | Akun pengunjung, reservasi, GPS, dan integrasi pesan otomatis tidak termasuk versi ini. |
+| F-11 | Won't | Akun pengunjung, reservasi, dan GPS tidak termasuk versi ini. |
 
 ## 7. Kebutuhan Non-Fungsional
 
@@ -165,24 +165,6 @@ Contoh struktur logis satu laporan (bukan kode implementasi):
 | `status` | Enum tiga nilai | `Menunggu`, `Diproses`, atau `Ditemukan`; nilai awal `Menunggu` |
 
 Pada prototipe, laporan disimpan di key `sp_laporan` dan data parkir di `sp_parkiran`. `data.js` menyediakan nilai default area parkir P1-P4; nilai tersebut bukan sumber penyimpanan perubahan pengguna. Pada M2, API dan database menjadi sumber data bersama. Token yang dikirim ke backend sebaiknya tidak disimpan sebagai teks biasa jika rancangan autentikasi memungkinkan.
-
-### Pesan Admin
-
-| Field | Tipe/aturan | Akses dan catatan |
-|---|---|---|
-| `id` | Bigint identity, primary key | ID internal pesan |
-| `nama_pengirim` | Text, wajib | Nama pengunjung |
-| `kontak` | Text, opsional | Kontak WhatsApp atau email |
-| `pesan` | Text, wajib | Isi pesan pengunjung |
-| `balasan` | Text, opsional | Diisi admin saat membalas |
-| `status` | Text, default `Belum Dibalas` | Nilai: `Belum Dibalas` atau `Sudah Dibalas` |
-| `tanggal_dibuat` | Timestamptz, default `now()` | Waktu pesan dikirim |
-| `tanggal_dibalas` | Timestamptz, opsional | Diisi saat admin menyimpan balasan |
-| `token_pesan` | Text, unique, format `CHT-XXXXXX` | Token unik untuk pemilik pesan; enam karakter uppercase tanpa `0/O/1/I/L` |
-
-Kebijakan RLS tabel `pesan_admin`: peran `anon` hanya boleh `INSERT`; peran `authenticated` (admin) boleh `SELECT` dan `UPDATE`. Peran `anon` tidak boleh `SELECT`, `UPDATE`, atau `DELETE`. `token_pesan` memiliki constraint unique. Pengunjung mengirim pesan satu arah tanpa login; payload insert hanya berisi `token_pesan`, `nama_pengirim`, `kontak`, `pesan`, dan `status`. Insert tidak meminta baris kembali dengan `.select()`. Sebelum insert, aplikasi memeriksa kandidat melalui RPC `cek_pesan_admin`, bukan membaca tabel secara langsung sehingga tidak membutuhkan hak `SELECT` anon. Jika token sudah digunakan, aplikasi membuat kandidat baru; constraint unique tetap menjadi perlindungan terhadap benturan konkuren dan insert dicoba ulang pada konflik.
-
-Pemeriksaan keunikan token dan balasan publik menggunakan RPC `cek_pesan_admin(p_token text)` yang dikonfigurasi di Supabase sebagai `SECURITY DEFINER` dengan `search_path` tetap ke skema tepercaya. Fungsi menormalisasi token dengan mengabaikan kapitalisasi, spasi, dan tanda hubung, lalu hanya mengembalikan `nama_pengirim`, `pesan`, `balasan`, `status`, `tanggal_dibuat`, dan `tanggal_dibalas` untuk token yang cocok. Fungsi tidak mengembalikan `kontak` atau informasi kontak lain; hak `EXECUTE` untuk `PUBLIC` dicabut dan diberikan kepada `anon`. Pengunjung hanya dapat melihat pesan dan balasan secara read-only menggunakan token; tidak ada mekanisme balas untuk pengunjung. Kebijakan RLS dan RPC dibuat di Supabase, bukan dijalankan dari JavaScript.
 
 ## 9. Rancangan UI/UX Singkat
 
