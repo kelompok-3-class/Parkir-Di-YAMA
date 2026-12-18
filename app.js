@@ -150,7 +150,7 @@ function statusLaporan(l) {
 function hasilStatusToken(l) {
   const status = statusLaporan(l);
   if (!status) {
-    $('#hasilToken').innerHTML = '<p class="galat" role="alert">Status laporan belum tersedia. Silakan hubungi admin.</p>';
+    $('#hasilToken').innerHTML = '<p class="galat" role="alert">Status laporan belum tersedia. Coba periksa kembali nanti.</p>';
     return;
   }
   const langkahAktif = LANGKAH.indexOf(status);
@@ -187,7 +187,7 @@ async function cekStatusToken() {
     if (error) throw error;
     const laporan = Array.isArray(data) && data.length > 0 ? data[0] : null;
     if (!laporan) {
-      hasil.innerHTML = '<p class="galat" role="alert">Token tidak ditemukan. Periksa kembali token Anda atau hubungi admin.</p>';
+      hasil.innerHTML = '<p class="galat" role="alert">Token tidak ditemukan. Periksa kembali token Anda.</p>';
       return;
     }
     hasilStatusToken(laporan);
